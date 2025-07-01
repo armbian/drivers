@@ -4,6 +4,8 @@
 #include "aicwf_compat_8800d80.h"
 
 #define FW_USERCONFIG_NAME_8800D80         "aic_userconfig_8800d80.txt"
+#define FW_USERCONFIG_NAME_8800D80X2         "aic_userconfig_8800d80x2.txt"
+
 
 int rwnx_request_firmware_common(struct rwnx_hw *rwnx_hw,
 	u32** buffer, const char *filename);
@@ -39,7 +41,14 @@ int	rwnx_plat_userconfig_load_8800d80(struct rwnx_hw *rwnx_hw)
 {
     int size;
     u32 *dst=NULL;
-    char *filename = FW_USERCONFIG_NAME_8800D80;
+    char *filenamed80 = FW_USERCONFIG_NAME_8800D80;
+    char *filenamed80x2 = FW_USERCONFIG_NAME_8800D80X2;
+    char *filename;
+
+    if(rwnx_hw->pcidev->chip_id == PRODUCT_ID_AIC8800D80)
+        filename = filenamed80;
+    else
+        filename = filenamed80x2;
 
     AICWFDBG(LOGINFO, "userconfig file path:%s \r\n", filename);
 
