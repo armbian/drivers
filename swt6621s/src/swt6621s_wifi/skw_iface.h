@@ -240,6 +240,7 @@ struct skw_txba_ctrl {
 	u16 bitmap;
 	u16 blacklist;
 	u8 tx_try[SKW_NR_TID];
+	unsigned long stale[SKW_NR_TID];
 };
 
 enum skw_msdu_filter {
