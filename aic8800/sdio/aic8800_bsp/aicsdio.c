@@ -2066,11 +2066,34 @@ fail:
 	return NULL;
 }
 
+static const char* aicbsp_chip_fw_subdir(void)
+{
+	if (aicbsp_sdiodev) {
+		switch (aicbsp_sdiodev->chipid) {
+		case PRODUCT_ID_AIC8801:
+			return "/aic8800";
+		case PRODUCT_ID_AIC8800DC:
+		case PRODUCT_ID_AIC8800DW:
+			return "/aic8800DC";
+		case PRODUCT_ID_AIC8800D80:
+			return "/aic8800D80";
+		case PRODUCT_ID_AIC8800D80N:
+		case PRODUCT_ID_AIC8800D80WN:
+			return "/aic8800D80N";
+		case PRODUCT_ID_AIC8800D80X2:
+			return "/aic8800D80X2";
+		default:
+			break;
+		}
+	}
+	return "";
+}
+
 void get_fw_path(char* fw_path){
 	if (strlen(aic_fw_path) > 0) {
 		memcpy(fw_path, aic_fw_path, strlen(aic_fw_path));
 	}else{
-		memcpy(fw_path, aic_default_fw_path, strlen(aic_default_fw_path));
+		snprintf(fw_path, FW_PATH_MAX, "%s%s", aic_default_fw_path, aicbsp_chip_fw_subdir());
 	}
 }
 
