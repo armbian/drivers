@@ -1790,10 +1790,10 @@ int android_priv_cmd(struct net_device *net, struct ifreq *ifr, int cmd)
 	//net_os_wake_lock(net);
 
 
-/*	if (!capable(CAP_NET_ADMIN)) {
+	if (!capable(CAP_NET_ADMIN)) {
 		ret = -EPERM;
 		goto exit;
-	}*/
+	}
 	if (!ifr->ifr_data) {
 		ret = -EINVAL;
 		goto exit;
@@ -2084,10 +2084,10 @@ int devipc_cust_msg(struct net_device *net, struct ifreq *ifr, int cmd)
 	//net_os_wake_lock(net);
 
 
-/*	if (!capable(CAP_NET_ADMIN)) {
+	if (!capable(CAP_NET_ADMIN)) {
 		ret = -EPERM;
 		goto exit;
-	}*/
+	}
 	if (!ifr->ifr_data) {
 		ret = -EINVAL;
 		goto exit;
