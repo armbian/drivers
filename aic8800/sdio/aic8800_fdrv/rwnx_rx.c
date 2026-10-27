@@ -2434,6 +2434,12 @@ check_len_update:
 		}
 #endif
 
+		/* 4-address frames: addr4 (and the TA copied below) ends at byte 30 */
+		if (unlikely(skb->len < hdr_len)) {
+			pr_warn_ratelimited("rwnx: rx frame %u < 802.11 hdr %u, drop\n", skb->len, hdr_len);
+			dev_kfree_skb(skb);
+			goto end;
+		}
 		frame_ctrl = (skb->data[1] << 8) | skb->data[0];
 		seq_num = ((skb->data[22] & 0xf0) >> 4) | (skb->data[23] << 4);
 		frag_num = (skb->data[22] & 0x0f);
@@ -2442,6 +2448,12 @@ check_len_update:
 		if ((skb->data[0] & 0x0f) == 0x08) {
 			if ((skb->data[0] & 0x80) == 0x80) {//qos data
 				hdr_len += 2;
+				/* QoS control is at byte 24 (30 for 4-address frames) */
+				if (unlikely(skb->len < hdr_len)) {
+					pr_warn_ratelimited("rwnx: rx qos frame %u < %u, drop\n", skb->len, hdr_len);
+					dev_kfree_skb(skb);
+					goto end;
+				}
 #ifdef CONFIG_SUPPORT_4ADDR
 				tid = b_4addr ? (skb->data[30] & 0x0F) : (skb->data[24] & 0x0F);
 #else
@@ -2524,7 +2536,9 @@ check_len_update:
 			{	/* everything up to the ethertype must be in the frame */
 				u32 need = hdr_len + 8;
 				switch (hw_rxhdr->hwvect.decr_status) {
-				case RWNX_RX_HD_DECR_CCMP128: case RWNX_RX_HD_DECR_TKIP: need += 8; break;
+				case RWNX_RX_HD_DECR_CCMP128: case RWNX_RX_HD_DECR_CCMP256:
+				case RWNX_RX_HD_DECR_GCMP128: case RWNX_RX_HD_DECR_GCMP256:
+				case RWNX_RX_HD_DECR_TKIP: need += 8; break;
 				case RWNX_RX_HD_DECR_WEP: need += 4; break;
 				case RWNX_RX_HD_DECR_WAPI: need += 18; break;
 				default: break;

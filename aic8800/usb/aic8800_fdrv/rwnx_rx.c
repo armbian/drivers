@@ -2294,6 +2294,12 @@ u8 rwnx_rxdataind_aicwf(struct rwnx_hw *rwnx_hw, void *hostid, void *rx_priv)
     }
 #endif
     REG_SW_SET_PROFILING(rwnx_hw, SW_PROF_RWNXDATAIND);
+    /* the rx descriptor and padding must be present before they are read */
+    if (unlikely(skb->len < msdu_offset + 2)) {
+        pr_warn_ratelimited("rwnx: rx frame %u < hdr %d, drop\n", skb->len, msdu_offset);
+        dev_kfree_skb(skb);
+        return 0;
+    }
     hw_rxhdr = (struct hw_rxhdr *)skb->data;
 
 #ifdef AICWF_RX_REORDER
@@ -2456,6 +2462,12 @@ check_len_update:
 #endif
 
         skb_pull(skb, msdu_offset + 2); //+2 since sdio allign 58->60
+		/* 802.11 header bytes are read below without checks */
+		if (unlikely(skb->len < 24)) {
+			pr_warn_ratelimited("rwnx: rx 802.11 frame %u too short, drop\n", skb->len);
+			dev_kfree_skb(skb);
+			goto end;
+		}
 #define MAC_FCTRL_MOREFRAG 0x0400
 
 #ifdef CONFIG_SUPPORT_4ADDR
@@ -2465,6 +2477,12 @@ check_len_update:
 		}
 #endif
 
+		/* 4-address frames: addr4 (and the TA copied below) ends at byte 30 */
+		if (unlikely(skb->len < hdr_len)) {
+			pr_warn_ratelimited("rwnx: rx frame %u < 802.11 hdr %u, drop\n", skb->len, hdr_len);
+			dev_kfree_skb(skb);
+			goto end;
+		}
 		frame_ctrl = (skb->data[1] << 8) | skb->data[0];
 		seq_num = ((skb->data[22] & 0xf0) >> 4) | (skb->data[23] << 4);
 		frag_num = (skb->data[22] & 0x0f);
@@ -2473,11 +2491,23 @@ check_len_update:
 		if ((skb->data[0] & 0x0f) == 0x08) {
 			if ((skb->data[0] & 0x80) == 0x80) {//qos data
 				hdr_len += 2;
+				/* QoS control is at byte 24 (30 for 4-address frames) */
+				if (unlikely(skb->len < hdr_len)) {
+					pr_warn_ratelimited("rwnx: rx qos frame %u < %u, drop\n", skb->len, hdr_len);
+					dev_kfree_skb(skb);
+					goto end;
+				}
 #ifdef CONFIG_SUPPORT_4ADDR
 				tid = b_4addr ? (skb->data[30] & 0x0F) : (skb->data[24] & 0x0F);
 #else
 				tid = skb->data[24] & 0x0F;
 #endif
+				/* TID 8-15 (TSPEC) would index preorder_ctrl[8]/txq tables out of range */
+				if (unlikely(tid >= NX_NB_TID_PER_STA)) {
+					pr_warn_ratelimited("rwnx: rx tid %u, drop\n", tid);
+					dev_kfree_skb(skb);
+					goto end;
+				}
 				is_qos = 1;
 #ifdef CONFIG_SUPPORT_4ADDR
 				if (b_4addr) {
@@ -2546,6 +2576,22 @@ check_len_update:
 #endif
 
             pull_len += (hdr_len + 8);
+			{	/* everything up to the ethertype must be in the frame */
+				u32 need = hdr_len + 8;
+				switch (hw_rxhdr->hwvect.decr_status) {
+				case RWNX_RX_HD_DECR_CCMP128: case RWNX_RX_HD_DECR_CCMP256:
+				case RWNX_RX_HD_DECR_GCMP128: case RWNX_RX_HD_DECR_GCMP256:
+				case RWNX_RX_HD_DECR_TKIP: need += 8; break;
+				case RWNX_RX_HD_DECR_WEP: need += 4; break;
+				case RWNX_RX_HD_DECR_WAPI: need += 18; break;
+				default: break;
+				}
+				if (unlikely(skb->len < need)) {
+					pr_warn_ratelimited("rwnx: rx frame %u < %u, drop\n", skb->len, need);
+					dev_kfree_skb(skb);
+					goto end;
+				}
+			}
 
 			switch (hw_rxhdr->hwvect.decr_status) {
 			case RWNX_RX_HD_DECR_CCMP128:
