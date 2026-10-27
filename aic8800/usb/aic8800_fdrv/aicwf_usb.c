@@ -258,6 +258,18 @@ static void aicwf_usb_tx_complete(struct urb *urb)
 
 void aicwf_usb_rx_submit_all_urb_(struct aic_usb_dev *usb_dev);
 
+#ifdef CONFIG_USB_RX_REASSEMBLE
+/* frag must fit this URB and the remaining room in the reassembly skb */
+static bool aicwf_reasm_room(u32 cur, u32 frag, u32 total, u32 have)
+{
+	if (frag > have)
+		return false;
+	if (cur > total || frag > total - cur)
+		return false;
+	return true;
+}
+#endif
+
 #ifdef CONFIG_PREALLOC_RX_SKB
 static void aicwf_usb_rx_complete(struct urb *urb)
 {
@@ -410,6 +422,11 @@ static void aicwf_usb_rx_complete(struct urb *urb)
                     }
                 }
 
+                if (reassemble_valid &&
+                    !aicwf_reasm_room(rx_priv->rx_reassemble_cur_len, frag_len,
+                                      rx_priv->rx_reassemble_total_len, skb->len))
+                    reassemble_valid = false;
+
                 if (reassemble_valid) {
                     memcpy((reassemble_skb->data + reassemble_skb->len), skb->data, frag_len);
                     skb_put(reassemble_skb, skb->len);
@@ -446,8 +463,13 @@ static void aicwf_usb_rx_complete(struct urb *urb)
 
             if (pkt_check) {
                 bool pkt_drop = false;
-                u8 type = skb->data[2];
-                u32 pkt_len = skb->data[0] | (skb->data[1] << 8);
+                u8 type;
+                u32 pkt_len;
+                if (skb->len < 4) {
+                    pkt_drop = true;
+                } else {
+                type = skb->data[2];
+                pkt_len = skb->data[0] | (skb->data[1] << 8);
                 if ((type & USB_TYPE_CFG) != USB_TYPE_CFG) {
                     u32 pkt_total_len = pkt_len + RX_HWHRD_LEN;
                     if ((pkt_total_len > aicwf_usb_max_pkt_size) && (skb->len == aicwf_usb_max_pkt_size)) {
@@ -506,6 +528,7 @@ static void aicwf_usb_rx_complete(struct urb *urb)
                         usb_err("invalid pkt, type=0x%x, len=%u/%u\n", type, pkt_len, skb->len);
                         pkt_drop = true;
                     }
+                }
                 }
 
                 if (pkt_drop) {
@@ -607,6 +630,11 @@ static void aicwf_usb_msg_rx_complete(struct urb *urb)
                 }
             }
 
+            if (reassemble_valid &&
+                !aicwf_reasm_room(rx_priv->rx_msg_reassemble_cur_len, frag_len,
+                                  rx_priv->rx_msg_reassemble_total_len, skb->len))
+                reassemble_valid = false;
+
             if (reassemble_valid) {
                 memcpy((reassemble_skb->data + reassemble_skb->len), skb->data, frag_len);
                 skb_put(reassemble_skb, skb->len);
@@ -643,8 +671,13 @@ static void aicwf_usb_msg_rx_complete(struct urb *urb)
 
         if (pkt_check) {
             bool pkt_drop = false;
-            u8 type = skb->data[2];
-            u32 pkt_len = skb->data[0] | (skb->data[1] << 8);
+            u8 type;
+            u32 pkt_len;
+            if (skb->len < 4) {
+                pkt_drop = true;
+            } else {
+            type = skb->data[2];
+            pkt_len = skb->data[0] | (skb->data[1] << 8);
             if ((type & USB_TYPE_CFG) != USB_TYPE_CFG) {
                 usb_err("invalid msg pkt, type=0x%x, len=%u/%u\n", type, pkt_len, skb->len);;
                 pkt_drop = true;
@@ -682,6 +715,7 @@ static void aicwf_usb_msg_rx_complete(struct urb *urb)
                     usb_err("invalid msg pkt, type=0x%x, len=%u/%u\n", type, pkt_len, skb->len);
                     pkt_drop = true;
                 }
+            }
             }
             if (pkt_drop) {
                 aicwf_dev_skb_free(skb);

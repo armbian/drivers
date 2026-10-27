@@ -282,6 +282,59 @@ static bool aicwf_another_ptk(struct sk_buff *skb)
 #endif
 #endif
 
+#ifndef AICWF_SDIO_SUPPORT
+/* copy_n is the memcpy length. step is how far the cursor moves, padded to
+ * RX_ALIGNMENT when align is set. Both are u32 so pkt_len + RX_HWHRD_LEN cannot
+ * wrap the way a u16 sum does. Callers advance by min(step, rem).
+ */
+static bool aicwf_rx_lens(u32 rem, u16 pkt_len, bool cfg, bool align,
+			  u32 *copy_n, u32 *step)
+{
+	u32 n, adv;
+
+	if (rem < 4)
+		return false;
+	if (cfg) {
+		n = (u32)pkt_len + 4;
+		adv = (u32)pkt_len;
+		if (align && (adv & (RX_ALIGNMENT - 1)))
+			adv = (adv + (RX_ALIGNMENT - 1)) & ~(u32)(RX_ALIGNMENT - 1);
+		adv += 4;
+	} else {
+		n = (u32)pkt_len + RX_HWHRD_LEN;
+		adv = n;
+		if (align && (adv & (RX_ALIGNMENT - 1)))
+			adv = (adv + (RX_ALIGNMENT - 1)) & ~(u32)(RX_ALIGNMENT - 1);
+	}
+	if (n > rem)
+		return false;
+	*copy_n = n;
+	*step = adv;
+	return true;
+}
+
+/* Zero-padded ipc_e2a_msg: clamp param_len to the bytes actually copied. */
+static bool aicwf_e2a_ok(struct ipc_e2a_msg *em, u32 msg_len)
+{
+	const u32 hdr = offsetof(struct ipc_e2a_msg, param);
+	u32 room;
+
+	if (msg_len < hdr) {
+		pr_warn_ratelimited("rwnx: short e2a msg %u\n", msg_len);
+		return false;
+	}
+	room = msg_len - hdr;
+	if (room > sizeof(em->param))
+		room = sizeof(em->param);
+	if (em->param_len > room) {
+		pr_warn_ratelimited("rwnx: e2a 0x%x param_len %u > %u, clamped\n",
+				    em->id, em->param_len, room);
+		em->param_len = room;
+	}
+	return true;
+}
+#endif
+
 int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
 {
 #ifdef AICWF_SDIO_SUPPORT
@@ -510,11 +563,11 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
 	struct sk_buff *skb = NULL; /* Packet for event or data frames */
 	u16 pkt_len = 0;
 	struct sk_buff *skb_inblock = NULL;
-	u16 aggr_len = 0, adjust_len = 0;
 	u8 *data = NULL;
 	u8_l *msg = NULL;
 
 	while (1) {
+		u32 rem, copy_n, step, adv;
 		spin_lock_irqsave(&rx_priv->rxqlock, flags);
 		if (aicwf_is_framequeue_empty(&rx_priv->rxq)) {
 			usb_info("no more rxdata\n");
@@ -528,54 +581,68 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
 			break;
 		}
 		data = skb->data;
+		rem = skb->len;
+		if (rem < 4) {
+			dev_kfree_skb(skb);
+			atomic_dec(&rx_priv->rx_cnt);
+			continue;
+		}
 		pkt_len = (*skb->data | (*(skb->data + 1) << 8));
 		//printk("p:%d, s:%d , %x\n", pkt_len, skb->len, data[2]);
 		if (pkt_len > 1600) {
 			dev_kfree_skb(skb);
 			atomic_dec(&rx_priv->rx_cnt);
-				continue;
+			continue;
 		}
 
 		if ((skb->data[2] & USB_TYPE_CFG) != USB_TYPE_CFG) { // type : data
-			aggr_len = pkt_len + RX_HWHRD_LEN;
-			if (aggr_len & (RX_ALIGNMENT - 1))
-				adjust_len = roundup(aggr_len, RX_ALIGNMENT);
-			else
-				adjust_len = aggr_len;
+			if (!aicwf_rx_lens(rem, pkt_len, false, true, &copy_n, &step)) {
+				pr_warn_ratelimited("rwnx: rx data len %u > buf %u, drop\n", pkt_len, rem);
+				dev_kfree_skb(skb);
+				atomic_dec(&rx_priv->rx_cnt);
+				continue;
+			}
+			adv = min_t(u32, step, rem);
 
-			skb_inblock = __dev_alloc_skb(aggr_len + CCMP_OR_WEP_INFO, GFP_KERNEL);//8 is for ccmp mic or wep icv
+			skb_inblock = __dev_alloc_skb(copy_n + CCMP_OR_WEP_INFO, GFP_KERNEL);//8 is for ccmp mic or wep icv
 			if (skb_inblock == NULL) {
 				txrx_err("no more space! skip!\n");
-				skb_pull(skb, adjust_len);
+				dev_kfree_skb(skb);
+				atomic_dec(&rx_priv->rx_cnt);
 				continue;
 			}
 
-			skb_put(skb_inblock, aggr_len);
-			memcpy(skb_inblock->data, data, aggr_len);
+			skb_put(skb_inblock, copy_n);
+			memcpy(skb_inblock->data, data, copy_n);
 			rwnx_rxdataind_aicwf(rx_priv->usbdev->rwnx_hw, skb_inblock, (void *)rx_priv);
 			///TODO: here need to add rx data process
 
-			skb_pull(skb, adjust_len);
+			skb_pull(skb, adv);
 		} else { //  type : config
-			aggr_len = pkt_len;
-			if (aggr_len & (RX_ALIGNMENT - 1))
-				adjust_len = roundup(aggr_len, RX_ALIGNMENT);
-			else
-				adjust_len = aggr_len;
+			if (!aicwf_rx_lens(rem, pkt_len, true, true, &copy_n, &step)) {
+				pr_warn_ratelimited("rwnx: rx cfg len %u > buf %u, drop\n", pkt_len, rem);
+				dev_kfree_skb(skb);
+				atomic_dec(&rx_priv->rx_cnt);
+				continue;
+			}
+			adv = min_t(u32, step, rem);
 
-			msg = kmalloc(aggr_len+4, GFP_KERNEL);
+			msg = kzalloc(max_t(size_t, copy_n, 4 + sizeof(struct ipc_e2a_msg)) + 1, GFP_KERNEL);
 			if (msg == NULL) {
 				txrx_err("no more space for msg!\n");
 				aicwf_dev_skb_free(skb);
 				return -EBADE;
 			}
-			memcpy(msg, data, aggr_len + 4);
-			if ((*(msg + 2) & 0x7f) == USB_TYPE_CFG_CMD_RSP)
-				rwnx_rx_handle_msg(rx_priv->usbdev->rwnx_hw, (struct ipc_e2a_msg *)(msg + 4));
+			memcpy(msg, data, copy_n);
+			if ((*(msg + 2) & 0x7f) == USB_TYPE_CFG_CMD_RSP) {
+				struct ipc_e2a_msg *em = (struct ipc_e2a_msg *)(msg + 4);
+				if (aicwf_e2a_ok(em, copy_n - 4))
+					rwnx_rx_handle_msg(rx_priv->usbdev->rwnx_hw, em);
+			}
 
 			if ((*(msg + 2) & 0x7f) == USB_TYPE_CFG_DATA_CFM)
 				aicwf_usb_host_tx_cfm_handler(&(rx_priv->usbdev->rwnx_hw->usb_env), (u32 *)(msg + 4));
-			skb_pull(skb, adjust_len + 4);
+			skb_pull(skb, adv);
 			kfree(msg);
 		}
 
