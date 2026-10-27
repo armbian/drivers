@@ -349,6 +349,11 @@ static int rwnx_send_msg_sz(struct aic_sdio_dev *sdiodev, const void *msg_params
 
 	nonblock = 0;
 	cmd = kzalloc(sizeof(struct rwnx_cmd), nonblock ? GFP_ATOMIC : GFP_KERNEL);
+	if (!cmd) {
+		printk(KERN_CRIT "%s: cmd allocation failed\n", __func__);
+		rwnx_msg_free(msg, msg_params);
+		return -ENOMEM;
+	}
 	cmd->result  = -EINTR;
 	cmd->id      = msg->id;
 	cmd->reqid   = reqid;

@@ -365,6 +365,14 @@ static int rwnx_send_msg_sz(struct rwnx_hw *rwnx_hw, const void *msg_params,
 	//nonblock = is_non_blocking_msg(msg->id);
 	nonblock = 0;
 	cmd = rwnx_cmd_malloc();//kzalloc(sizeof(struct rwnx_cmd), nonblock ? GFP_ATOMIC : GFP_KERNEL);
+	if (!cmd) {
+		AICWFDBG(LOGERROR, "%s: cmd allocation failed\n", __func__);
+		rwnx_msg_free(rwnx_hw, msg_params);
+#ifdef AICWF_SDIO_SUPPORT
+		rwnx_wakeup_unlock(rwnx_hw->ws_tx);
+#endif
+		return -ENOMEM;
+	}
 	cmd->result  = -EINTR;
 	cmd->id      = msg->id;
 	cmd->reqid   = reqid;
@@ -438,6 +446,12 @@ static int rwnx_send_msg1_sz(struct rwnx_hw *rwnx_hw, const void *msg_params,
 	//nonblock = is_non_blocking_msg(msg->id);
 	nonblock = 0;
 	cmd = rwnx_cmd_malloc();//kzalloc(sizeof(struct rwnx_cmd), nonblock ? GFP_ATOMIC : GFP_KERNEL);
+	if (!cmd) {
+		printk("%s: cmd allocation failed\n", __func__);
+		rwnx_msg_free(rwnx_hw, msg_params);
+		rwnx_wakeup_unlock(rwnx_hw->ws_tx);
+		return -ENOMEM;
+	}
 	cmd->result  = -EINTR;
 	cmd->id      = msg->id;
 	cmd->reqid   = reqid;
