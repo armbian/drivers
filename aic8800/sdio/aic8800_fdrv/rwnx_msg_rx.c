@@ -1699,11 +1699,19 @@ static bool rwnx_fw_msg_valid(struct rwnx_hw *rwnx_hw, const struct ipc_e2a_msg 
 		       RWNX_P(tdls_peer_ps_ind)->sta_idx >= RWNX_STA_MAX, "tdls idx");
 		break;
 	case MESH_PATH_CREATE_CFM:
+		RWNX_BAD(RWNX_P(mesh_path_create_cfm)->vif_idx >= RWNX_VIF_MAX, "vif");
+		break;
 	case MESH_PEER_UPDATE_IND:
+		RWNX_BAD(!RWNX_VIF_PRESENT(RWNX_P(mesh_peer_update_ind)->vif_idx) ||
+		       RWNX_P(mesh_peer_update_ind)->sta_idx >= RWNX_STA_MAX, "mesh idx");
+		break;
 	case MESH_PATH_UPDATE_IND:
+		RWNX_BAD(!RWNX_VIF_PRESENT(RWNX_P(mesh_path_update_ind)->vif_idx) ||
+		       (!RWNX_P(mesh_path_update_ind)->delete &&
+			RWNX_P(mesh_path_update_ind)->nhop_sta_idx >= RWNX_STA_MAX), "mesh idx");
+		break;
 	case MESH_PROXY_UPDATE_IND:
-		/* STA-only build: we never create a mesh vif, drop everything mesh */
-		RWNX_BAD(1, "mesh");
+		RWNX_BAD(!RWNX_VIF_PRESENT(RWNX_P(mesh_proxy_update_ind)->vif_idx), "vif");
 		break;
 	default:
 		break;
