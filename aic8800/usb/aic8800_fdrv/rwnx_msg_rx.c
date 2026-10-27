@@ -52,7 +52,9 @@ static int rwnx_freq_to_idx(struct rwnx_hw *rwnx_hw, int freq)
         }
     }
 
-    BUG_ON(1);
+    /* firmware-reported freq not in our band tables: warn and use index 0 instead of BUG_ON(1) (cf. radxa-pkg/aic8800#92) */
+    WARN_ONCE(1, "rwnx: unknown freq %d from firmware\n", freq);
+    idx = 0;
 
 exit:
     // Channel has been found, return the index
