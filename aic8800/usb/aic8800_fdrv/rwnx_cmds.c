@@ -532,8 +532,13 @@ static int cmd_mgr_msgind(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd_e2amsg *
                     msg->param_len = RWNX_CMD_E2AMSG_LEN_MAX;
                 }
 
-                if (cmd->e2a_msg && msg->param_len)
-                    memcpy(cmd->e2a_msg, &msg->param, msg->param_len);
+				if (cmd->e2a_msg && msg->param_len) {
+					u16 copy_len = min_t(u16, msg->param_len, cmd->e2a_len);
+					if (msg->param_len > cmd->e2a_len)
+						pr_warn_ratelimited("rwnx: cfm 0x%x len %u > buffer %u, truncated\n",
+								    msg->id, msg->param_len, cmd->e2a_len);
+					memcpy(cmd->e2a_msg, &msg->param, copy_len);
+				}
 
                 if (RWNX_CMD_WAIT_COMPLETE(cmd->flags))
                     cmd_complete(cmd_mgr, cmd);
