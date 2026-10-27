@@ -159,7 +159,7 @@ int rwnx_send_set_pkt_filter_req(struct rwnx_hw *rwnx_hw, u8_l *param);
 #ifdef CONFIG_MCU_MESSAGE
 int rwnx_send_dbg_custom_msg_req(struct rwnx_hw *rwnx_hw,
                                  u32 cmd, void *buf, u32 len, u32 action,
-                                 struct dbg_custom_msg_cfm *cfm);
+                                 struct dbg_custom_msg_cfm *cfm, size_t cfm_len);
 #endif
 int rwnx_send_dbg_set_sev_filter_req(struct rwnx_hw *rwnx_hw, u32 filter);
 int rwnx_send_dbg_get_sys_stat_req(struct rwnx_hw *rwnx_hw,

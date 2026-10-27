@@ -1998,6 +1998,7 @@ enum custmsg_cmd_tag
 int handle_custom_msg(char *command, u32 cmd_len)
 {
 	int bytes_read = 0, max_bytes_to_read = 0;
+	size_t cfm_size;
 	struct rwnx_hw *p_rwnx_hw = NULL;
 	u32 cmd, len = 0, flags = 0;
 	char *buf = NULL;
@@ -2044,13 +2045,15 @@ int handle_custom_msg(char *command, u32 cmd_len)
 	#ifdef AICWF_USB_SUPPORT
 	p_rwnx_hw = g_rwnx_plat->usbdev->rwnx_hw;
 	#endif
-	cust_msg_cfm = (struct dbg_custom_msg_cfm *)kmalloc((offsetof(struct dbg_custom_msg_cfm, buf) + max_bytes_to_read), GFP_KERNEL);
+	cfm_size = offsetof(struct dbg_custom_msg_cfm, buf) + max_bytes_to_read;
+	cust_msg_cfm = kzalloc(cfm_size, GFP_KERNEL);
 	if (cust_msg_cfm == NULL) {
 		printk("msg cfm alloc fail\r\n");
 		return -2;
 	}
-	rwnx_send_dbg_custom_msg_req(p_rwnx_hw, cmd, buf, len, flags, cust_msg_cfm);
-	bytes_read = cust_msg_cfm->len;
+	rwnx_send_dbg_custom_msg_req(p_rwnx_hw, cmd, buf, len, flags, cust_msg_cfm, cfm_size);
+	/* firmware-reported length: never past what was allocated (and copied) */
+	bytes_read = min_t(u32, cust_msg_cfm->len, max_bytes_to_read);
 	printk("Custom msg cfm: cmd=%d, len=%d, status=%x\n", cust_msg_cfm->cmd, bytes_read, cust_msg_cfm->status);
 	if (bytes_read) {
 		memcpy(command, cust_msg_cfm->buf, bytes_read);

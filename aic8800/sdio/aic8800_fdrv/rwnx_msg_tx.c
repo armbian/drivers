@@ -298,8 +298,13 @@ static void rwnx_msg_free(struct rwnx_hw *rwnx_hw, const void *msg_params)
 //void rwnx_pm_relax(struct aic_sdio_dev *sdiodev);
 //void rwnx_pm_stay_awake(struct aic_sdio_dev *sdiodev);
 
-static int rwnx_send_msg(struct rwnx_hw *rwnx_hw, const void *msg_params,
-						 int reqcfm, lmac_msg_id_t reqid, void *cfm)
+/* copy the confirmation into the caller's buffer, never more than its real size
+ * (recorded per command at send time from sizeof(*cfm)) */
+#define RWNX_CFM_SZ(c) __builtin_choose_expr(__builtin_types_compatible_p(typeof(c), void *), (size_t)0, sizeof(*(c)))
+#define rwnx_send_msg(h, p, r, i, c) rwnx_send_msg_sz(h, p, r, i, c, RWNX_CFM_SZ(c))
+#define rwnx_send_msg1(h, p, r, i, c, d) rwnx_send_msg1_sz(h, p, r, i, c, d, RWNX_CFM_SZ(c))
+static int rwnx_send_msg_sz(struct rwnx_hw *rwnx_hw, const void *msg_params,
+						 int reqcfm, lmac_msg_id_t reqid, void *cfm, size_t cfm_len)
 {
 	struct lmac_msg *msg;
 	struct rwnx_cmd *cmd;
@@ -365,6 +370,7 @@ static int rwnx_send_msg(struct rwnx_hw *rwnx_hw, const void *msg_params,
 	cmd->reqid   = reqid;
 	cmd->a2e_msg = msg;
 	cmd->e2a_msg = cfm;
+	cmd->e2a_len = cfm ? (u16)min_t(size_t, cfm_len, 0xffff) : 0;
 	if (nonblock)
 		cmd->flags = RWNX_CMD_FLAG_NONBLOCK;
 	if (reqcfm)
@@ -410,8 +416,8 @@ static int rwnx_send_msg(struct rwnx_hw *rwnx_hw, const void *msg_params,
 }
 
 #if 0
-static int rwnx_send_msg1(struct rwnx_hw *rwnx_hw, const void *msg_params,
-						 int reqcfm, lmac_msg_id_t reqid, void *cfm, bool defer)
+static int rwnx_send_msg1_sz(struct rwnx_hw *rwnx_hw, const void *msg_params,
+						 int reqcfm, lmac_msg_id_t reqid, void *cfm, bool defer, size_t cfm_len)
 {
 	struct lmac_msg *msg;
 	struct rwnx_cmd *cmd;
@@ -437,6 +443,7 @@ static int rwnx_send_msg1(struct rwnx_hw *rwnx_hw, const void *msg_params,
 	cmd->reqid   = reqid;
 	cmd->a2e_msg = msg;
 	cmd->e2a_msg = cfm;
+	cmd->e2a_len = cfm ? (u16)min_t(size_t, cfm_len, 0xffff) : 0;
 	if (nonblock)
 		cmd->flags = RWNX_CMD_FLAG_NONBLOCK;
 	if (reqcfm)
@@ -4761,7 +4768,7 @@ int rwnx_send_set_pkt_filter_req(struct rwnx_hw *rwnx_hw, u8_l *param)
 #ifdef CONFIG_MCU_MESSAGE
 int rwnx_send_dbg_custom_msg_req(struct rwnx_hw *rwnx_hw,
                                  u32 cmd, void *buf, u32 len, u32 action,
-                                 struct dbg_custom_msg_cfm *cfm)
+                                 struct dbg_custom_msg_cfm *cfm, size_t cfm_len)
 {
     struct dbg_custom_msg_req *cust_msg_req;
 
@@ -4783,7 +4790,8 @@ int rwnx_send_dbg_custom_msg_req(struct rwnx_hw *rwnx_hw,
     }
 
     /* Send the DBG_CUSTOM_MSG_REQ message to LMAC FW */
-    return rwnx_send_msg(rwnx_hw, cust_msg_req, 1, DBG_CUSTOM_MSG_CFM, cfm);
+    /* variable-length cfm: copy up to the caller's allocation, not sizeof(*cfm) */
+    return rwnx_send_msg_sz(rwnx_hw, cust_msg_req, 1, DBG_CUSTOM_MSG_CFM, cfm, cfm_len);
 }
 #endif
 

@@ -104,6 +104,7 @@ struct rwnx_cmd {
 	lmac_msg_id_t reqid;
 	struct rwnx_cmd_a2emsg *a2e_msg;
 	char *e2a_msg;
+	u16 e2a_len; /* size of the caller cfm buffer */
 	u32 tkn;
 	u16 flags;
 	struct completion complete;
