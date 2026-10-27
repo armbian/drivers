@@ -373,16 +373,18 @@ static int aicbt_ext_patch_data_load(struct aic_usb_dev *usb_dev, struct aicbt_p
     int ret = 0;
     uint32_t ext_patch_nb = patch_info->ext_patch_nb;
     char ext_patch_file_name[50];
-    int index = 0;
+    uint32_t index = 0;
     uint32_t id = 0;
     uint32_t addr = 0;
 
 
     if (ext_patch_nb > 0){
+        if (!patch_info->ext_patch_param)
+            return -1;
 
         for (index = 0; index < patch_info->ext_patch_nb; index++){
-            id = *(patch_info->ext_patch_param + (index * 2));
-            addr = *(patch_info->ext_patch_param + (index * 2) + 1);
+            id = *(patch_info->ext_patch_param + ((size_t)index * 2));
+            addr = *(patch_info->ext_patch_param + ((size_t)index * 2) + 1);
             memset(ext_patch_file_name, 0, sizeof(ext_patch_file_name));
             sprintf(ext_patch_file_name,"%s%d.bin",
                 filename,
