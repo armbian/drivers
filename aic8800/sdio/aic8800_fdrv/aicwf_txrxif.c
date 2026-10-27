@@ -384,6 +384,8 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
 		}
 		while (aicwf_another_ptk(skb)) {
 			data = skb->data;
+			if (skb->len < 4)
+				break;
 			pkt_len = (*skb->data | (*(skb->data + 1) << 8));
 
 			if ((skb->data[2] & SDIO_TYPE_CFG) != SDIO_TYPE_CFG) { // type : data
@@ -394,17 +396,22 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
 				else
 					adjust_len = aggr_len;
 
+				/* firmware-supplied length must lie inside the received buffer */
+				if (aggr_len > skb->len) {
+					pr_warn_ratelimited("rwnx: rx data len %u > buf %u, drop\n", aggr_len, skb->len);
+					break;
+				}
 				skb_inblock = __dev_alloc_skb(aggr_len + CCMP_OR_WEP_INFO, GFP_KERNEL);
 				if (skb_inblock == NULL) {
 					txrx_err("no more space! skip\n");
-					skb_pull(skb, adjust_len);
+					skb_pull(skb, min_t(u32, adjust_len, skb->len));
 					continue;
 				}
 
 				skb_put(skb_inblock, aggr_len);
 				memcpy(skb_inblock->data, data, aggr_len);
 				rwnx_rxdataind_aicwf(rx_priv->sdiodev->rwnx_hw, skb_inblock, (void *)rx_priv);
-				skb_pull(skb, adjust_len);
+				skb_pull(skb, min_t(u32, adjust_len, skb->len));
 			} else {
 				//  type : config
 				aggr_len = pkt_len;
@@ -414,7 +421,13 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
 				else
 					adjust_len = aggr_len;
 
-				msg = kmalloc(aggr_len+4, GFP_KERNEL);
+				/* bounds + zero padding so fixed-size handler structs stay in bounds,
+				 * +1 keeps FW print strings NUL-terminated */
+				if ((u32)aggr_len + 4 > skb->len) {
+					pr_warn_ratelimited("rwnx: rx cfg len %u > buf %u, drop\n", aggr_len, skb->len);
+					break;
+				}
+				msg = kzalloc(max_t(size_t, aggr_len + 4, 4 + sizeof(struct ipc_e2a_msg)) + 1, GFP_KERNEL);
 				if (msg == NULL) {
 					txrx_err("no more space for msg!\n");
 					aicwf_dev_skb_free(skb);
@@ -422,8 +435,22 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
 				}
 
 				memcpy(msg, data, aggr_len + 4);
-				if (((*(msg + 2) & 0x7f) == SDIO_TYPE_CFG_CMD_RSP) && (rx_priv->sdiodev->bus_if->state != BUS_DOWN_ST))
-					rwnx_rx_handle_msg(rx_priv->sdiodev->rwnx_hw, (struct ipc_e2a_msg *)(msg + 4));
+				if (((*(msg + 2) & 0x7f) == SDIO_TYPE_CFG_CMD_RSP) && (rx_priv->sdiodev->bus_if->state != BUS_DOWN_ST)) {
+					struct ipc_e2a_msg *em = (struct ipc_e2a_msg *)(msg + 4);
+					const u32 hdr = offsetof(struct ipc_e2a_msg, param);
+					u32 room = aggr_len > hdr ? aggr_len - hdr : 0;
+					if (room > sizeof(em->param))
+						room = sizeof(em->param);
+					if (aggr_len < hdr) {
+						pr_warn_ratelimited("rwnx: short e2a msg %u\n", aggr_len);
+					} else {
+						if (em->param_len > room) {
+							pr_warn_ratelimited("rwnx: e2a 0x%x param_len %u > %u, clamped\n", em->id, em->param_len, room);
+							em->param_len = room;
+						}
+						rwnx_rx_handle_msg(rx_priv->sdiodev->rwnx_hw, em);
+					}
+				}
 
 				if ((*(msg + 2) & 0x7f) == SDIO_TYPE_CFG_DATA_CFM)
 					aicwf_sdio_host_tx_cfm_handler(&(rx_priv->sdiodev->rwnx_hw->sdio_env), (u32 *)(msg + 4));
@@ -431,7 +458,7 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
 				if ((*(msg + 2) & 0x7f) == SDIO_TYPE_CFG_PRINT)
 					rwnx_rx_handle_print(rx_priv->sdiodev->rwnx_hw, msg + 4, aggr_len);
 
-				skb_pull(skb, adjust_len+4);
+				skb_pull(skb, min_t(u32, adjust_len + 4, skb->len));
 				kfree(msg);
 			}
 		}
