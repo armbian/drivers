@@ -134,7 +134,7 @@ static bool aicwf_another_ptk(struct sk_buff *skb)
 	u8 *data;
 	u16 aggr_len = 0;
 
-	if (skb->data == NULL || skb->len == 0) {
+	if (skb->data == NULL || skb->len < 2) {
 		return false;
 	}
 	data = skb->data;
@@ -153,7 +153,8 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
 	struct sk_buff *skb = NULL;
 	u16 pkt_len = 0;
 	struct sk_buff *skb_inblock = NULL;
-	u16 aggr_len = 0, adjust_len = 0;
+	/* u32: pkt_len + RX_HWHRD_LEN and roundup() must not wrap a u16 to 0 */
+	u32 aggr_len = 0, adjust_len = 0;
 	u8 *data = NULL;
 
 	while (1) {
