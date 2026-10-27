@@ -515,7 +515,7 @@ static bool rwnx_rx_data_skb(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
         } else {
             /* unicast pkt for STA inside the BSS, no need to forward to upper
                layer simply resend on wireless interface */
-            if (flags_dst_idx != RWNX_INVALID_STA)
+            if (flags_dst_idx != RWNX_INVALID_STA && flags_dst_idx < NX_REMOTE_STA_MAX + NX_VIRT_DEV_MAX)
             {
                 struct rwnx_sta *sta = &rwnx_hw->sta_table[flags_dst_idx];
                 if (sta->valid && (sta->vlan_idx == rwnx_vif->vif_index))
@@ -2808,6 +2808,12 @@ check_len_update:
                 goto end;
             }
 
+            if (hw_rxhdr->flags_sta_idx != RWNX_INVALID_STA &&
+                hw_rxhdr->flags_sta_idx >= NX_REMOTE_STA_MAX + NX_VIRT_DEV_MAX) {
+                pr_warn_ratelimited("rwnx: drop rx frame, sta_idx %u\n", hw_rxhdr->flags_sta_idx);
+                dev_kfree_skb(skb);
+                goto end;
+            }
             if (hw_rxhdr->flags_sta_idx != RWNX_INVALID_STA) {
                 struct rwnx_sta *sta;
 
@@ -2815,7 +2821,8 @@ check_len_update:
                 rwnx_rx_statistic(rwnx_hw, hw_rxhdr, sta);
 
                 if (sta->vlan_idx != rwnx_vif->vif_index) {
-                    rwnx_vif = rwnx_hw->vif_table[sta->vlan_idx];
+                    /* vlan_idx comes from firmware (connect ind) */
+                    rwnx_vif = sta->vlan_idx < NX_VIRT_DEV_MAX + NX_REMOTE_STA_MAX ? rwnx_hw->vif_table[sta->vlan_idx] : NULL;
                     if (!rwnx_vif) {
                         dev_kfree_skb(skb);
                         goto end;
@@ -2908,7 +2915,7 @@ check_len_update:
 					} else {
 						/* unicast pkt for STA inside the BSS, no need to forward to upper
 						   layer simply resend on wireless interface */
-						if ((flags_dst_idx != RWNX_INVALID_STA) && !flags_is_amsdu) {
+						if ((flags_dst_idx != RWNX_INVALID_STA) && flags_dst_idx < NX_REMOTE_STA_MAX + NX_VIRT_DEV_MAX && !flags_is_amsdu) {
 							struct rwnx_sta *sta = &rwnx_hw->sta_table[flags_dst_idx];
 							if (sta->valid && (sta->vlan_idx == rwnx_vif->vif_index)) {
 								resend = true;
