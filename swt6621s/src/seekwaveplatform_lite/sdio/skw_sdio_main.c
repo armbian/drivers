@@ -2065,6 +2065,12 @@ int skw_recovery_mode(void)
 {
 	int ret=0;
 	struct skw_sdio_data_t *skw_sdio = skw_sdio_get_data();
+
+	/* the boot device reloads the chip: without it, refuse rather than oops the box */
+	if (!skw_sdio || !skw_sdio->boot_data) {
+		skw_sdio_err("no boot device: the chip cannot be recovered\n");
+		return -ENODEV;
+	}
 	skw_sdio_info("the CHIPID:%s \n", (char *)&skw_sdio->chip_id);
 	ret = skw_sdio_recovery_debug_status();
 	if(!skw_sdio->boot_data->dram_dl_size ||
