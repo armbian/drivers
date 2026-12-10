@@ -9,6 +9,7 @@ Out-of-tree Linux kernel drivers that Armbian maintains. One folder per driver.
 | `rtl8192eu` | Realtek RTL8192EU | [EvilOlaf/rtl8192eu-linux-driver](https://github.com/EvilOlaf/rtl8192eu-linux-driver) | `realtek-4.4.x` | `02e13e85f63c` |
 | `rtl8723ds` | Realtek RTL8723DS | [armbian/rtl8723ds](https://github.com/armbian/rtl8723ds) | `main` | `683037b7be3c` |
 | `rtl8852bs` | Realtek RTL8852BS | [armbian/wifi-rtl8852bs](https://github.com/armbian/wifi-rtl8852bs) | `main` | `c895ffa95355` |
+| `swt6621s` | Seekwave SV6160LITE (SWT6621S) | [retro98boy/swt6621s](https://github.com/retro98boy/swt6621s) | `main` | `e49829a89193` |
 | `uwe5622` | Unisoc UWE5622 | [armbian/uwe5622](https://github.com/armbian/uwe5622) | `master` | `5c07ece40fdb` |
 
 ## History
