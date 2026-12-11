@@ -512,14 +512,16 @@ void skw_recovery_del_peer(struct skw_iface *iface, u8 peer_idx)
 {
 	struct skw_recovery_data *rd = &iface->skw->recovery_data;
 	u8 lmac_id = iface->lmac_id;
+	struct skw_peer *peer;
 
 	if (!test_bit(SKW_FLAG_FW_CHIP_RECOVERY, &iface->skw->flags))
 		return;
 
 	mutex_lock(&rd->lock);
 
-	if (rd->peer[lmac_id])
-		rd->peer[lmac_id][peer_idx]->flags |= SKW_PEER_FLAG_DEAUTHED;
+	peer = rd->peer[lmac_id][peer_idx];
+	if (peer)
+		peer->flags |= SKW_PEER_FLAG_DEAUTHED;
 
 	mutex_unlock(&rd->lock);
 }
