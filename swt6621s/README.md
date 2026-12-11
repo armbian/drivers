@@ -42,22 +42,26 @@ configuration changes.
 
 ## Firmware lookup
 
-Each of `skw_sdio_lite`, `swt6621s_wifi` and `skwbt` accepts its own optional
-`firmware_dir` module parameter. To look under `/lib/firmware/seekwave/`,
-configure all three modules, for example in a modprobe configuration file:
+With the default (empty) `firmware_dir`, the driver looks in the firmware root
+first, then in `seekwave/`, so both the bundled firmware package (generic files
+directly under `/lib/firmware/`) and armbian-firmware (`/lib/firmware/seekwave/`)
+work without configuration. Board-specific files win over generic ones:
 
-```conf
-options skw_sdio_lite firmware_dir=seekwave
-options swt6621s_wifi firmware_dir=seekwave
-options skwbt firmware_dir=seekwave
-```
+1. `<name>.<root-compatible>.<extension>` in the root, then in `seekwave/`
+2. `<name>` in the root, then in `seekwave/`
 
-The driver first looks for `<name>.<root-compatible>.<extension>` in that
-directory, then falls back to the generic `<name>` there. With the default
-empty `firmware_dir`, both lookups use the normal firmware search paths.
-The bundled firmware package installs generic files directly under
-`/lib/firmware/`; configure a subdirectory only when the required files are
-present there.
+Each of `skw_sdio_lite`, `swt6621s_wifi` and `skwbt` also accepts its own
+`firmware_dir` module parameter; a non-empty value restricts both lookups to
+that one subdirectory.
+
+## Module loading
+
+`skw_sdio_lite` carries the SDIO IDs (`1ffe:6621`, `3607:6160`) and the
+`seekwave,sv6160lite` compatible as module aliases, so udev loads it when the
+card enumerates. Once the chip has booted, it creates the `sv6621s_wireless1`
+and `btseekwave` platform devices, which load `swt6621s_wifi` and `skwbt` by
+alias. No `modules-load.d` entries or softdeps are needed (see the boot-time
+note below for boards where early loading fails).
 
 ## Building the packages
 
@@ -102,7 +106,8 @@ while the SDIO controller is still settling. The first CMD53 block write of the
 firmware download then fails with `-EBUSY`, the chip stays wedged
 (`sv6160lite probe failed with error -16`) and the boot can stall.
 
-Load the stack ~20 s after boot instead, with udev autoload suppressed:
+Load the stack ~20 s after boot instead, with udev alias autoload suppressed
+(the blacklist in `contrib/boot-load-order/`):
 
 ```
 sudo contrib/boot-load-order/install.sh

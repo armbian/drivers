@@ -63,7 +63,7 @@ static char *local_chip_id = "SV6160LITE";
 
 static char *firmware_dir = "";
 module_param(firmware_dir, charp, 0444);
-MODULE_PARM_DESC(firmware_dir, "Firmware subdirectory within the standard firmware search paths");
+MODULE_PARM_DESC(firmware_dir, "Firmware subdirectory within the standard firmware search paths (default: the root, then seekwave/)");
 
 #ifdef CONFIG_SKW_HOST_PLATFORM_NT
 int skw_use_sdma = 1;//1:sdma
@@ -569,6 +569,7 @@ static const struct of_device_id seekwave_match_table[] ={
 	{ .compatible = CHIP_DEV_NAME_COM},
 	{ },
 };
+MODULE_DEVICE_TABLE(of, seekwave_match_table);
 
 static struct platform_driver seekwave_driver ={
 

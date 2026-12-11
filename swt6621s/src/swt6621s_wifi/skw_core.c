@@ -65,7 +65,7 @@ static unsigned long skw_chip_idx = 0;
 
 static char *firmware_dir = "";
 module_param(firmware_dir, charp, 0444);
-MODULE_PARM_DESC(firmware_dir, "Firmware subdirectory within the standard firmware search paths");
+MODULE_PARM_DESC(firmware_dir, "Firmware subdirectory within the standard firmware search paths (default: the root, then seekwave/)");
 
 static uint skw_txba_stale_sec = 10;
 module_param_named(txba_stale_sec, skw_txba_stale_sec, uint, 0644);
@@ -2687,5 +2687,7 @@ module_param_array_named(mac, skw_mac, byte, NULL, 0444);
 MODULE_PARM_DESC(mac, "config mac address");
 
 MODULE_LICENSE("GPL v2");
+/* skw_sdio_lite creates SV6621S_WIRELESS + SDIO function 1 once the CP is up */
+MODULE_ALIAS("platform:sv6621s_wireless1");
 MODULE_VERSION("1.1.0");
 MODULE_AUTHOR("seekwavetech");
