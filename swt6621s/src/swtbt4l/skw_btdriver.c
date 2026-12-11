@@ -103,7 +103,7 @@ struct btseekwave_data *skw_data = NULL;
 
 static char *firmware_dir = "";
 module_param(firmware_dir, charp, 0444);
-MODULE_PARM_DESC(firmware_dir, "Firmware subdirectory within the standard firmware search paths");
+MODULE_PARM_DESC(firmware_dir, "Firmware subdirectory within the standard firmware search paths (default: the root, then seekwave/)");
 
 /* The factory chip images assert on the codec reads - BSPASSERT:hci_tl.c-386, delivered as
  * HCI_EV_HARDWARE_ERROR, which kills init before the controller is usable. They advertise support
@@ -1241,3 +1241,5 @@ module_exit(btseekwave_exit);
 MODULE_DESCRIPTION("Seekwave Bluetooth driver ver " VERSION);
 MODULE_VERSION(VERSION);
 MODULE_LICENSE("GPL");
+/* skw_sdio_lite creates the "btseekwave" device once the CP is up */
+MODULE_ALIAS("platform:btseekwave");

@@ -16,5 +16,6 @@ config SWT6621S
 	  SWT6621S / SV6160LITE SDIO module.
 
 	  Builds three modules: skw_sdio_lite, swt6621s_wifi and skwbt.
-	  Firmware subdirectory: module parameter firmware_dir (skw_sdio_lite,
-	  skwbt), eg. firmware_dir=seekwave for armbian-firmware.
+	  Firmware is looked up in the firmware root, then in seekwave/
+	  (armbian-firmware); module parameter firmware_dir restricts it to
+	  one subdirectory. The modules load automatically (SDIO/OF aliases).
