@@ -5999,8 +5999,17 @@ static int skw_cfg80211_stop_ap(struct wiphy *wiphy, struct net_device *dev)
 #endif /* Linux */
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0)
+/* 7.4 passes the key type instead of a pairwise bool (CIGTK is not advertised) */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0)
+#define SKW_KEY_TYPE_ARG	enum nl80211_key_type key_type
+#define SKW_KEY_PAIRWISE	(key_type == NL80211_KEYTYPE_PAIRWISE)
+#else
+#define SKW_KEY_TYPE_ARG	bool pairwise
+#define SKW_KEY_PAIRWISE	pairwise
+#endif
+
 static int skw_cfg80211_get_key_wdev(struct wiphy *wiphy,
-		struct wireless_dev *wdev, int link_id, u8 key_idx, bool pairwise,
+		struct wireless_dev *wdev, int link_id, u8 key_idx, SKW_KEY_TYPE_ARG,
 		const u8 *addr, void *cookie,
 		void (*callback)(void *, struct key_params *))
 {
@@ -6008,29 +6017,29 @@ static int skw_cfg80211_get_key_wdev(struct wiphy *wiphy,
 		return -EOPNOTSUPP;
 
 	return skw_cfg80211_get_key(wiphy, wdev->netdev, link_id, key_idx,
-			pairwise, addr, cookie, callback);
+			SKW_KEY_PAIRWISE, addr, cookie, callback);
 }
 
 static int skw_cfg80211_add_key_wdev(struct wiphy *wiphy,
-		struct wireless_dev *wdev, int link_id, u8 key_idx, bool pairwise,
+		struct wireless_dev *wdev, int link_id, u8 key_idx, SKW_KEY_TYPE_ARG,
 		const u8 *addr, struct key_params *params)
 {
 	if (!wdev->netdev)
 		return -EOPNOTSUPP;
 
 	return skw_cfg80211_add_key(wiphy, wdev->netdev, link_id, key_idx,
-			pairwise, addr, params);
+			SKW_KEY_PAIRWISE, addr, params);
 }
 
 static int skw_cfg80211_del_key_wdev(struct wiphy *wiphy,
-		struct wireless_dev *wdev, int link_id, u8 key_idx, bool pairwise,
+		struct wireless_dev *wdev, int link_id, u8 key_idx, SKW_KEY_TYPE_ARG,
 		const u8 *addr)
 {
 	if (!wdev->netdev)
 		return -EOPNOTSUPP;
 
 	return skw_cfg80211_del_key(wiphy, wdev->netdev, link_id, key_idx,
-			pairwise, addr);
+			SKW_KEY_PAIRWISE, addr);
 }
 
 static int skw_cfg80211_set_default_mgmt_key_wdev(struct wiphy *wiphy,
