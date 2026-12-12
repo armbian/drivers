@@ -9,12 +9,11 @@ also be used on other boards, such as the KickPi K3B.
 | Path | Description |
 |---|---|
 | `src/` | Driver source, adapted for out-of-tree builds |
-| `firmware/` | Vendor firmware blobs (installed into `/lib/firmware/`) |
 | `dkms.conf` | DKMS configuration (three modules) |
-| `packaging/build-debs.sh` | Builds the `swt6621s-dkms` and `swt6621s-firmware` packages |
+| `packaging/build-debs.sh` | Builds the `swt6621s-dkms` package |
 | `packaging/RELEASE-NOTES.md` | Release notes, `@VERSION@` is replaced by the tag |
 | `contrib/boot-load-order/` | Delayed-load fix for boards where loading at boot wedges the chip |
-| `.github/workflows/release.yml` | Builds and publishes the packages for a tag |
+| `.github/workflows/release.yml` | Builds and publishes the package for a tag |
 
 The three modules built by DKMS are:
 
@@ -40,12 +39,19 @@ these GPIO connections need no new properties.
 KickPi K3B and K2B V2 do not use these GPIO properties and require no GPIO
 configuration changes.
 
+## Firmware
+
+The firmware is not part of this repository. It is in armbian-firmware
+(https://github.com/armbian/firmware), under `seekwave/`, which installs into
+`/lib/firmware/seekwave/`: generic files plus board-specific ones
+(`<name>.<root-compatible>.<extension>`).
+
 ## Firmware lookup
 
 With the default (empty) `firmware_dir`, the driver looks in the firmware root
-first, then in `seekwave/`, so both the bundled firmware package (generic files
-directly under `/lib/firmware/`) and armbian-firmware (`/lib/firmware/seekwave/`)
-work without configuration. Board-specific files win over generic ones:
+first, then in `seekwave/`, so armbian-firmware (`/lib/firmware/seekwave/`) and
+files placed directly under `/lib/firmware/` both work without configuration.
+Board-specific files win over generic ones:
 
 1. `<name>.<root-compatible>.<extension>` in the root, then in `seekwave/`
 2. `<name>` in the root, then in `seekwave/`
@@ -69,8 +75,8 @@ note below for boards where early loading fails).
 ./packaging/build-debs.sh
 ```
 
-This produces `swt6621s-dkms_<version>_all.deb` and
-`swt6621s-firmware_<version>_all.deb`. The version is read from `dkms.conf`.
+This produces `swt6621s-dkms_<version>_all.deb`. The version is read from
+`dkms.conf`.
 
 ## Releasing
 
@@ -81,8 +87,8 @@ git tag 1.0.3
 git push origin main 1.0.3
 ```
 
-`.github/workflows/release.yml` builds both packages on the runner, refuses a
-tag that does not match `dkms.conf`, and publishes them as release assets.
+`.github/workflows/release.yml` builds the package on the runner, refuses a
+tag that does not match `dkms.conf`, and publishes it as a release asset.
 
 ## Building the modules manually
 
@@ -90,7 +96,7 @@ tag that does not match `dkms.conf`, and publishes them as release assets.
 make -C /lib/modules/$(uname -r)/build M=$PWD/src modules
 ```
 
-Then load them with the firmware package installed:
+Then load them with the firmware installed (see "Firmware" above):
 
 ```
 modprobe skw_sdio_lite
@@ -120,7 +126,6 @@ for the log signatures and the measured timings.
 
 The driver source was extracted from the vendor kernel tree shipped for the
 KickPi K2B V2.
-The firmware blobs are redistributed as shipped by the board vendor.
 
 The driver is licensed under the GPL-2.0 (see the SPDX headers in the source
-files). The firmware blobs are copyright Seekwave Technology.
+files).

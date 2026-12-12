@@ -1,7 +1,7 @@
 name: release
 
 # Push a tag that matches PACKAGE_VERSION in dkms.conf (for example 1.0.3) and
-# this builds both packages on the runner and publishes them as release assets.
+# this builds the DKMS package on the runner and publishes them as release assets.
 on:
   push:
     tags:
@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build the packages
+      - name: Build the package
         run: ./packaging/build-debs.sh
 
       - name: Check that the tag matches dkms.conf
@@ -35,4 +35,4 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" \
             --title "SWT6621S ${GITHUB_REF_NAME}" \
             --notes-file notes.md \
-            swt6621s-dkms_*_all.deb swt6621s-firmware_*_all.deb
+            swt6621s-dkms_*_all.deb

@@ -1,4 +1,4 @@
-Driver (DKMS) and firmware packages for the Seekwave SWT6621S SDIO WiFi/BT
+Driver (DKMS) package for the Seekwave SWT6621S SDIO WiFi/BT
 chip, as used on the KickPi K2B V2 and other SDIO/UART-connected boards.
 
 Changes in @VERSION@:
@@ -20,5 +20,6 @@ Assets:
 - `swt6621s-dkms_@VERSION@_all.deb` - DKMS source package; builds
   `skw_sdio_lite`, `swt6621s_wifi` and `skwbt` against the installed kernel
   headers.
-- `swt6621s-firmware_@VERSION@_all.deb` - vendor firmware, installed into
-  `/lib/firmware/`.
+
+The firmware is not part of this package. Get it from armbian-firmware
+(`seekwave/`, https://github.com/armbian/firmware).

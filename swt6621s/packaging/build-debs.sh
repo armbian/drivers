@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the swt6621s-dkms and swt6621s-firmware Debian packages.
+# Build the swt6621s-dkms Debian package.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -50,25 +50,6 @@ EOF
 
 dpkg-deb --root-owner-group -Zxz -b "${D}" "${ROOT}/swt6621s-dkms_${VERSION}_all.deb"
 
-# ---------- swt6621s-firmware ----------
-F="${BUILD}/swt6621s-firmware"
-mkdir -p "${F}/lib/firmware" "${F}/DEBIAN"
-cp -a "${ROOT}/firmware/." "${F}/lib/firmware/"
-
-cat > "${F}/DEBIAN/control" <<EOF
-Package: swt6621s-firmware
-Version: ${VERSION}
-Architecture: all
-Maintainer: ${MAINTAINER}
-Section: kernel
-Priority: optional
-Description: Firmware for the Seekwave SWT6621S WiFi/BT chip
- Vendor firmware (RAM patch, calibration and regulatory data) for the
- Seekwave SWT6621S SDIO WiFi/BT chip. Installs into /lib/firmware/.
-EOF
-
-dpkg-deb --root-owner-group -Zxz -b "${F}" "${ROOT}/swt6621s-firmware_${VERSION}_all.deb"
-
 echo
-echo "Built packages:"
-ls -l "${ROOT}"/swt6621s-*_${VERSION}_all.deb
+echo "Built package:"
+ls -l "${ROOT}"/swt6621s-dkms_${VERSION}_all.deb
