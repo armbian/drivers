@@ -23,3 +23,7 @@ Find the commit for a source commit ID:
     git log --grep=<source commit ID>
 
 Import tool: `git filter-repo --to-subdirectory-filter <folder>`.
+
+Firmware is never imported, not even in history: it belongs in
+[armbian/firmware](https://github.com/armbian/firmware).
+`swt6621s` was filtered with `git filter-repo --path swt6621s/firmware/ --invert-paths`.
