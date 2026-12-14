@@ -43,11 +43,3 @@ ccflags-y += -DCONFIG_SWT6621S_CALIB_APPEND_BUS_ID
 ccflags-y += -DCONFIG_SWT6621S_CALIB_APPEND_MODULE_ID
 
 CFLAGS_trace.o := -I$(src)
-
-$(obj)/skw_core.o : $(obj)/version.h
-
-skw_abs_path := $(abspath $(src))
-$(obj)/version.h: $(skw_abs_path)/genver.pl
-	@$(PERL) -s $(skw_abs_path)/genver.pl $@
-
-clean-files := version.h
