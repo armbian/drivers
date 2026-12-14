@@ -24,7 +24,7 @@ cp -a "${ROOT}/dkms.conf" "${ROOT}/README.md" "${ROOT}/LICENSE" "${SRC}/"
 
 # Never ship build artifacts, even if the working tree is dirty.
 find "${SRC}" \( -name '*.ko' -o -name '*.o' -o -name '.*.cmd' -o -name '*.mod' \
-	-o -name '*.mod.c' -o -name 'version.h' -o -name 'Module.symvers' \
+	-o -name '*.mod.c' -o -name 'Module.symvers' \
 	-o -name 'modules.order' \) -delete 2>/dev/null || true
 rm -rf "${SRC}/src/.tmp_versions" 2>/dev/null || true
 
