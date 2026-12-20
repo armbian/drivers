@@ -1,0 +1,141 @@
+# Build Armbian kernels with the drivers of this repository and check the modules.
+#
+# Each job builds one kernel with the Armbian build framework.
+# The framework adds the drivers that its conditions allow for that family.
+# workflow_files/ has one small kernel config for each job. The config enables those drivers as modules.
+
+name: Kernel build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The Armbian build framework that the jobs use.
+  # Its drivers_network.sh must take the drivers from this repository.
+  ARMBIAN_BUILD_REPOSITORY: https://github.com/armbian/build
+  ARMBIAN_BUILD_REF: main
+
+jobs:
+  build:
+    name: ${{ matrix.family }} ${{ matrix.branch }}
+    runs-on: wifi
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # 'drivers' lists the driver folders that the framework adds for the family.
+        include:
+          - board: orangepi4-lts
+            family: rockchip64
+            branch: current
+            drivers: rtl8189es rtl8189fs rtl8192eu rtl8723ds rtl8852bs uwe5622
+          - board: orangepi4-lts
+            family: rockchip64
+            branch: edge
+            drivers: rtl8189es rtl8189fs rtl8192eu rtl8723ds rtl8852bs uwe5622
+          - board: orangepi3b
+            family: rk35xx
+            branch: vendor
+            drivers: rtl8189es rtl8189fs rtl8192eu rtl8852bs uwe5622
+          - board: orangepi3b
+            family: rk35xx
+            branch: vendor-next
+            drivers: rtl8189es rtl8189fs rtl8192eu rtl8852bs uwe5622
+          - board: orangepizero2
+            family: sunxi64
+            branch: legacy
+            drivers: rtl8189es rtl8189fs rtl8192eu uwe5622
+          - board: orangepizero2
+            family: sunxi64
+            branch: current
+            drivers: rtl8189es rtl8189fs rtl8192eu uwe5622
+          - board: orangepizero2
+            family: sunxi64
+            branch: edge
+            drivers: rtl8189es rtl8189fs rtl8192eu uwe5622
+    env:
+      BOARD: ${{ matrix.board }}
+      FAMILY: ${{ matrix.family }}
+      BRANCH: ${{ matrix.branch }}
+      DRIVERS: ${{ matrix.drivers }}
+      DRIVERS_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Get the Armbian build framework
+        run: |
+          build_dir="/opt/armbian-build-${RUNNER_NAME}"
+          # Give safe.directory on the command line. The runners share /root/.gitconfig,
+          # and 'git config --global' fails when two jobs write that file at the same time.
+          safe="safe.directory=${build_dir}"
+          if [ -d "${build_dir}/.git" ]; then
+            cd "${build_dir}"
+            git fetch -q --depth 1 "${ARMBIAN_BUILD_REPOSITORY}" "${ARMBIAN_BUILD_REF}"
+            sudo git -c "${safe}" reset -q --hard FETCH_HEAD
+            sudo git -c "${safe}" clean -q -fdx -e cache
+          else
+            git clone -q --depth 1 --branch "${ARMBIAN_BUILD_REF}" "${ARMBIAN_BUILD_REPOSITORY}" "${build_dir}"
+          fi
+          echo "BUILD_DIR=${build_dir}" >> "${GITHUB_ENV}"
+          echo "Framework: ${ARMBIAN_BUILD_REPOSITORY} ${ARMBIAN_BUILD_REF} at $(git -C "${build_dir}" rev-parse --short HEAD)"
+
+      - name: Set the commit of this repository in the framework
+        run: |
+          file="${BUILD_DIR}/lib/functions/compilation/patch/drivers_network.sh"
+          sudo sed -i "s/armbian_drivers_ver='commit:[0-9a-f]*'/armbian_drivers_ver='commit:${DRIVERS_SHA}'/" "${file}"
+          if ! grep -q "armbian_drivers_ver='commit:${DRIVERS_SHA}'" "${file}"; then
+            echo "::error::drivers_network.sh has no armbian_drivers_ver commit in ${ARMBIAN_BUILD_REPOSITORY} ${ARMBIAN_BUILD_REF}"
+            exit 1
+          fi
+          echo "Drivers commit: ${DRIVERS_SHA}"
+
+      - name: Copy the kernel config and the test extension
+        run: |
+          sudo cp "workflow_files/linux-${FAMILY}-${BRANCH}.config" "${BUILD_DIR}/config/kernel/linux-${FAMILY}-${BRANCH}.config"
+          sudo cp workflow_files/minimal-build-test.sh "${BUILD_DIR}/extensions/minimal-build-test.sh"
+
+      - name: Build the kernel
+        id: build
+        run: |
+          cd "${BUILD_DIR}"
+          ./compile.sh BOARD="${BOARD}" BRANCH="${BRANCH}" kernel KERNEL_GIT=shallow ENABLE_EXTENSIONS=minimal-build-test,ccache ARTIFACT_IGNORE_CACHE=yes
+
+      - name: Check the modules
+        run: |
+          log="$(ls -t "${BUILD_DIR}/output/logs"/log-kernel-*.log | head -1)"
+          echo "Kernel build log: ${log}"
+          # DRIVERS is a list of words.
+          # shellcheck disable=SC2086
+          bash workflow_files/check-modules.sh "${log}" ${DRIVERS}
+
+      - name: Show the build errors
+        if: failure() && steps.build.outcome == 'failure'
+        run: |
+          log="$(ls -t "${BUILD_DIR}/output/logs"/log-kernel-*.log 2> /dev/null | head -1)"
+          if [ -z "${log}" ]; then
+            echo "No kernel build log."
+            exit 0
+          fi
+          {
+            echo '```'
+            grep -E 'error:|ERROR:|\*\*\* \[' "${log}" | head -40 || true
+            echo '```'
+          } | tee -a "${GITHUB_STEP_SUMMARY}"
+
+      - name: Remove the build output
+        if: always()
+        run: |
+          if [ -n "${BUILD_DIR:-}" ]; then
+            sudo rm -rf "${BUILD_DIR}/output"
+          fi
