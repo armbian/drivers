@@ -14,6 +14,7 @@ declare -A modules=(
 	[rtl8723ds]="8723ds"
 	[rtl8852bs]="8852bs"
 	[uwe5622]="uwe5622_bsp_sdio sprdbt_tty sprdwl_ng"
+	[swt6621s]="skw_sdio_lite swt6621s_wifi skwbt"
 )
 
 [[ -r "${log}" ]] || {
