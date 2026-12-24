@@ -9175,6 +9175,7 @@ if((g_rwnx_plat->usbdev->chipid == PRODUCT_ID_AIC8801) ||
 	rwnx_hw->apmStaloss_wq = create_singlethread_workqueue("apmStaloss_wq");
 	if (!rwnx_hw->apmStaloss_wq) {
 		txrx_err("insufficient memory to create apmStaloss workqueue.\n");
+		ret = -ENOMEM;
 		goto err_cache;
 	}
 
@@ -9187,6 +9188,11 @@ if((g_rwnx_plat->usbdev->chipid == PRODUCT_ID_AIC8801) ||
 #endif
     rwnx_hw->scanning = false;
     rwnx_hw->p2p_working = false;
+#ifdef AICWF_USB_SUPPORT
+    /* A firmware indication can walk the vif list before it schedules the
+     * tasklet. Publish the message path just before the first request. */
+    smp_store_release(&rwnx_hw->usbdev->msg_ready, true);
+#endif
 	//init ic system
 	if((ret = rwnx_ic_system_init(rwnx_hw))){
 		goto err_lmac_reqs;
@@ -9532,15 +9538,21 @@ if(rwnx_hw->wiphy){
 err_register_wiphy:
 err_lmac_reqs:
     AICWFDBG(LOGERROR, "err_lmac_reqs\n");
-    flush_workqueue(rwnx_hw->apmStaloss_wq);
-    destroy_workqueue(rwnx_hw->apmStaloss_wq);
-    //rwnx_fw_trace_dump(rwnx_hw);
-    rwnx_platform_off(rwnx_hw, NULL);
-    kmem_cache_destroy(rwnx_hw->sw_txhdr_cache);
-//err_platon:
-//err_config:
 err_cache:
+#ifdef AICWF_USB_SUPPORT
+    aicwf_usb_stop_rx(rwnx_hw->usbdev);
+#endif
+    if (rwnx_hw->apmStaloss_wq) {
+        flush_workqueue(rwnx_hw->apmStaloss_wq);
+        destroy_workqueue(rwnx_hw->apmStaloss_wq);
+    }
+    rwnx_platform_off(rwnx_hw, NULL);
+    if (rwnx_hw->sw_txhdr_cache)
+        kmem_cache_destroy(rwnx_hw->sw_txhdr_cache);
     aicwf_wakeup_lock_deinit(rwnx_hw);
+#ifdef AICWF_USB_SUPPORT
+    WRITE_ONCE(rwnx_hw->usbdev->rwnx_hw, NULL);
+#endif
     wiphy_free(wiphy);
 err_out:
     return ret;
@@ -9552,12 +9564,17 @@ err_out:
 
 void rwnx_cfg80211_deinit(struct rwnx_hw *rwnx_hw)
 {
+#ifndef AICWF_USB_SUPPORT
     struct mm_set_stack_start_cfm set_start_cfm;
+#endif
     struct defrag_ctrl_info *defrag_ctrl = NULL;
 
     RWNX_DBG(RWNX_FN_ENTRY_STR);
 
+#ifndef AICWF_USB_SUPPORT
+    /* USB sends this from aicwf_usb_exit() before it stops reception. */
     rwnx_send_set_stack_start_req(rwnx_hw, 0, 0, 0, 0, &set_start_cfm);
+#endif
 
     rwnx_hw->fwlog_en = 0;
     rwnx_hw->scanning = 0;

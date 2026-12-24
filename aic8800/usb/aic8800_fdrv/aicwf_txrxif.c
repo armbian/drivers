@@ -37,6 +37,14 @@ static void aicwf_usb_rx_handle_msg(struct aic_usb_dev *usb, struct ipc_e2a_msg 
 	else
 		atomic_inc(&usb->msg_dropped_notready);
 }
+
+static void aicwf_usb_rx_handle_cfm(struct aic_usb_dev *usb, u32 *data)
+{
+    if (aicwf_usb_msg_ready(usb))
+        aicwf_usb_host_tx_cfm_handler(&usb->rwnx_hw->usb_env, data);
+    else
+        atomic_inc(&usb->msg_dropped_notready);
+}
 #endif
 
 #ifdef CONFIG_RX_TASKLET
@@ -222,16 +230,9 @@ void aicwf_bus_deinit(struct device *dev)
 	AICWFDBG(LOGINFO, "%s Enter\r\n", __func__);
 
     bus_if = dev_get_drvdata(dev);
-    aicwf_bus_stop(bus_if);
-
 #ifdef AICWF_USB_SUPPORT
     usb = bus_if->bus_priv.usb;
-
-    /* Drop receive delivery before the platform goes away. */
-    smp_store_release(&usb->platform_ready, false);
-    smp_store_release(&usb->msg_ready, false);
-
-	aicwf_usb_cancel_all_urbs(usb);//AIDEN
+    aicwf_usb_stop_rx(usb);
 
     if(g_rwnx_plat && g_rwnx_plat->enabled){
         rwnx_platform_deinit(usb->rwnx_hw);
@@ -239,8 +240,15 @@ void aicwf_bus_deinit(struct device *dev)
     	AICWFDBG(LOGINFO, "%s g_rwnx_plat->enabled is false\r\n", __func__);
 	}
 
+    /* Release rx_priv after the platform teardown has walked the reorder list. */
+    if (usb->rx_priv) {
+        aicwf_rx_release(usb->rx_priv);
+        usb->rx_priv = NULL;
+    }
+
 #endif
 #ifdef AICWF_SDIO_SUPPORT
+    aicwf_bus_stop(bus_if);
     sdiodev =bus_if->bus_priv.sdio;
     if(g_rwnx_plat && g_rwnx_plat->enabled)
         rwnx_platform_deinit(sdiodev->rwnx_hw);
@@ -267,9 +275,6 @@ void aicwf_bus_deinit(struct device *dev)
         kthread_stop(bus_if->bustx_thread);
         bus_if->bustx_thread = NULL;
     }
-
-    if (usb->rx_priv)
-        aicwf_rx_deinit(usb->rx_priv);
 
     rwnx_cmd_mgr_deinit(&usb->cmd_mgr);
 
@@ -465,7 +470,7 @@ int aicwf_tasklet_rxframes(struct aicwf_rx_priv *rx_priv)
 					aicwf_usb_rx_handle_msg(rx_priv->usbdev, (struct ipc_e2a_msg *)(msg + 4));
 
 				if((*(msg + 2) & 0x7f) == USB_TYPE_CFG_DATA_CFM)
-					aicwf_usb_host_tx_cfm_handler(&(rx_priv->usbdev->rwnx_hw->usb_env), (u32 *)(msg + 4));
+					aicwf_usb_rx_handle_cfm(rx_priv->usbdev, (u32 *)(msg + 4));
 			skb_pull(skb, adjust_len+4);
 			kfree(msg);
 			dev_kfree_skb(skb);
@@ -596,6 +601,12 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
                 break;
             }
 
+            if (READ_ONCE(rx_priv->usbdev->bus_if->state) == BUS_DOWN_ST) {
+                aicwf_prealloc_rxbuff_free(buffer, &rx_priv->rxbuff_lock);
+                atomic_dec(&rx_priv->rx_cnt);
+                break;
+            }
+
             while(aicwf_another_ptk_1(buffer)) {
                 cnt++;
                 data = buffer->read;
@@ -646,7 +657,7 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
                         aicwf_usb_rx_handle_msg(rx_priv->usbdev, (struct ipc_e2a_msg *)(msg + 4));
 
                     if((*(msg + 2) & 0x7f) == USB_TYPE_CFG_DATA_CFM)
-                        aicwf_usb_host_tx_cfm_handler(&(rx_priv->usbdev->rwnx_hw->usb_env), (u32 *)(msg + 4));
+                        aicwf_usb_rx_handle_cfm(rx_priv->usbdev, (u32 *)(msg + 4));
 
                     if ((*(msg + 2) & 0x7f) == USB_TYPE_CFG_PRINT)
                         rwnx_rx_handle_print(rx_priv->usbdev->rwnx_hw, msg + 4, aggr_len);
@@ -679,6 +690,13 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
                 ASSERT_ERR(1);
                 break;
             }
+
+            if (READ_ONCE(rx_priv->usbdev->bus_if->state) == BUS_DOWN_ST) {
+                aicwf_prealloc_rxbuff_free(buffer, &rx_priv->rxbuff_lock);
+                atomic_dec(&rx_priv->rx_cnt);
+                break;
+            }
+
             data = buffer->data;
             pkt_len = (*data | (*(data + 1) << 8));
             //printk("p:%d, s:%d , %x\n", pkt_len, skb->len, data[2]);
@@ -722,7 +740,7 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
                     aicwf_usb_rx_handle_msg(rx_priv->usbdev, (struct ipc_e2a_msg *)(msg + 4));
 
                 if((*(msg + 2) & 0x7f) == USB_TYPE_CFG_DATA_CFM)
-                    aicwf_usb_host_tx_cfm_handler(&(rx_priv->usbdev->rwnx_hw->usb_env), (u32 *)(msg + 4));
+                    aicwf_usb_rx_handle_cfm(rx_priv->usbdev, (u32 *)(msg + 4));
 
                 if ((*(msg + 2) & 0x7f) == USB_TYPE_CFG_PRINT)
                     rwnx_rx_handle_print(rx_priv->usbdev->rwnx_hw, msg + 4, aggr_len);
@@ -755,6 +773,13 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
                 ASSERT_ERR(1);
                 break;
             }
+
+            if (READ_ONCE(rx_priv->usbdev->bus_if->state) == BUS_DOWN_ST) {
+                aicwf_dev_skb_free(skb);
+                atomic_dec(&rx_priv->rx_cnt);
+                break;
+            }
+
             while(aicwf_another_ptk(skb)) {
                 cnt++;
                 if (cnt > 30) {
@@ -811,7 +836,7 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
                         aicwf_usb_rx_handle_msg(rx_priv->usbdev, (struct ipc_e2a_msg *)(msg + 4));
 
                     if((*(msg + 2) & 0x7f) == USB_TYPE_CFG_DATA_CFM)
-                        aicwf_usb_host_tx_cfm_handler(&(rx_priv->usbdev->rwnx_hw->usb_env), (u32 *)(msg + 4));
+                        aicwf_usb_rx_handle_cfm(rx_priv->usbdev, (u32 *)(msg + 4));
 
                     if ((*(msg + 2) & 0x7f) == USB_TYPE_CFG_PRINT)
                         rwnx_rx_handle_print(rx_priv->usbdev->rwnx_hw, msg + 4, aggr_len);
@@ -841,6 +866,13 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
                 ASSERT_ERR(1);
                 break;
             }
+
+            if (READ_ONCE(rx_priv->usbdev->bus_if->state) == BUS_DOWN_ST) {
+                aicwf_dev_skb_free(skb);
+                atomic_dec(&rx_priv->rx_cnt);
+                break;
+            }
+
             data = skb->data;
             pkt_len = (*skb->data | (*(skb->data + 1) << 8));
             //printk("p:%d, s:%d , %x\n", pkt_len, skb->len, data[2]);
@@ -875,7 +907,7 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
                     aicwf_usb_rx_handle_msg(rx_priv->usbdev, (struct ipc_e2a_msg *)(msg + 4));
 
                 if((*(msg + 2) & 0x7f) == USB_TYPE_CFG_DATA_CFM)
-                    aicwf_usb_host_tx_cfm_handler(&(rx_priv->usbdev->rwnx_hw->usb_env), (u32 *)(msg + 4));
+                    aicwf_usb_rx_handle_cfm(rx_priv->usbdev, (u32 *)(msg + 4));
 
                 if ((*(msg + 2) & 0x7f) == USB_TYPE_CFG_PRINT)
                     rwnx_rx_handle_print(rx_priv->usbdev->rwnx_hw, msg + 4, aggr_len);
@@ -919,6 +951,13 @@ int aicwf_process_msg_rxframes(struct aicwf_rx_priv *rx_priv)
             txrx_err("skb_error\r\n");
             break;
         }
+
+        if (READ_ONCE(rx_priv->usbdev->bus_if->state) == BUS_DOWN_ST) {
+            aicwf_dev_skb_free(skb);
+            atomic_dec(&rx_priv->msg_rx_cnt);
+            break;
+        }
+
         data = skb->data;
         pkt_len = (*skb->data | (*(skb->data + 1) << 8));
         //printk("p:%d, s:%d , %x\n", pkt_len, skb->len, data[2]);
@@ -973,7 +1012,7 @@ int aicwf_process_msg_rxframes(struct aicwf_rx_priv *rx_priv)
                 aicwf_usb_rx_handle_msg(rx_priv->usbdev, (struct ipc_e2a_msg *)(msg + 4));
 
             if((*(msg + 2) & 0x7f) == USB_TYPE_CFG_DATA_CFM)
-                aicwf_usb_host_tx_cfm_handler(&(rx_priv->usbdev->rwnx_hw->usb_env), (u32 *)(msg + 4));
+                aicwf_usb_rx_handle_cfm(rx_priv->usbdev, (u32 *)(msg + 4));
 
             if ((*(msg + 2) & 0x7f) == USB_TYPE_CFG_PRINT)
                 rwnx_rx_handle_print(rx_priv->usbdev->rwnx_hw, msg + 4, aggr_len);
@@ -1073,19 +1112,10 @@ static void aicwf_recvframe_queue_deinit(struct list_head *q)
     }
 }
 #endif
-void aicwf_rx_deinit(struct aicwf_rx_priv* rx_priv)
+/* Stop receive delivery but keep rx_priv and the station reorder state for the platform teardown. */
+void aicwf_rx_stop(struct aicwf_rx_priv* rx_priv)
 {
-#ifdef AICWF_RX_REORDER
-    struct reord_ctrl_info *reord_info, *tmp;
-
 	AICWFDBG(LOGINFO, "%s Enter\n", __func__);
-	
-    list_for_each_entry_safe(reord_info, tmp,
-        &rx_priv->stas_reord_list, list) {
-        reord_deinit_sta(rx_priv, reord_info);
-    }
-
-#endif
 	AICWFDBG(LOGINFO, "stio rx thread\n");
 #ifdef AICWF_SDIO_SUPPORT
     if (rx_priv->sdiodev->bus_if->busrx_thread) {
@@ -1113,15 +1143,6 @@ void aicwf_rx_deinit(struct aicwf_rx_priv* rx_priv)
 		}
 	}
 #endif
-#ifdef CONFIG_USB_RX_REASSEMBLE
-    if (rx_priv->rx_reassemble_skb) {
-        aicwf_dev_skb_free(rx_priv->rx_reassemble_skb);
-    }
-    if (rx_priv->rx_msg_reassemble_skb) {
-        aicwf_dev_skb_free(rx_priv->rx_msg_reassemble_skb);
-    }
-#endif
-
 #endif
 
 #ifdef CONFIG_USB_MSG_IN_EP
@@ -1135,7 +1156,33 @@ void aicwf_rx_deinit(struct aicwf_rx_priv* rx_priv)
 #else
 	aicwf_frame_queue_flush(&rx_priv->rxq);
 #endif
+	AICWFDBG(LOGINFO, "%s Exit\n", __func__);
+}
 
+/* Release rx_priv after the platform teardown has finished with it. */
+void aicwf_rx_release(struct aicwf_rx_priv* rx_priv)
+{
+#ifdef AICWF_RX_REORDER
+    struct reord_ctrl_info *reord_info, *tmp;
+#endif
+
+	AICWFDBG(LOGINFO, "%s Enter\n", __func__);
+#ifdef AICWF_RX_REORDER
+    list_for_each_entry_safe(reord_info, tmp,
+        &rx_priv->stas_reord_list, list) {
+        reord_deinit_sta(rx_priv, reord_info);
+    }
+#endif
+#ifdef AICWF_USB_SUPPORT
+#ifdef CONFIG_USB_RX_REASSEMBLE
+    if (rx_priv->rx_reassemble_skb) {
+        aicwf_dev_skb_free(rx_priv->rx_reassemble_skb);
+    }
+    if (rx_priv->rx_msg_reassemble_skb) {
+        aicwf_dev_skb_free(rx_priv->rx_msg_reassemble_skb);
+    }
+#endif
+#endif
 #ifdef AICWF_RX_REORDER
     aicwf_recvframe_queue_deinit(&rx_priv->rxframes_freequeue);
     if (rx_priv->recv_frames)
@@ -1147,7 +1194,12 @@ void aicwf_rx_deinit(struct aicwf_rx_priv* rx_priv)
 #endif
     kfree(rx_priv);
 	AICWFDBG(LOGINFO, "%s Exit\n", __func__);
+}
 
+void aicwf_rx_deinit(struct aicwf_rx_priv* rx_priv)
+{
+    aicwf_rx_stop(rx_priv);
+    aicwf_rx_release(rx_priv);
 }
 
 bool aicwf_rxframe_enqueue(struct device *dev, struct frame_queue *q, struct sk_buff *pkt)
