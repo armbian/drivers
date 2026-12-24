@@ -1921,6 +1921,8 @@ static struct rwnx_vif *rwnx_interface_add(struct rwnx_hw *rwnx_hw,
     vif->ndev = ndev;
     vif->drv_vif_index = vif_idx;
     SET_NETDEV_DEV(ndev, wiphy_dev(vif->wdev.wiphy));
+    /* An interface added after the wiphy moved to another namespace belongs there, as cfg80211 asks. */
+    dev_net_set(ndev, wiphy_net(rwnx_hw->wiphy));
     vif->wdev.netdev = ndev;
     vif->wdev.iftype = type;
     vif->up = false;
@@ -9249,6 +9251,11 @@ if((g_rwnx_plat->usbdev->chipid == PRODUCT_ID_AIC8801) ||
         #endif
         WIPHY_FLAG_4ADDR_STATION |
         WIPHY_FLAG_4ADDR_AP;
+
+#if !defined(CONFIG_BR_SUPPORT) && !defined(CONFIG_BAND_STEERING)
+    /* The optional bridge and steering paths still use init_net. */
+    wiphy->flags |= WIPHY_FLAG_NETNS_OK;
+#endif
 
     #if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 16, 0)
     wiphy->max_num_csa_counters = BCN_MAX_CSA_CPT;
