@@ -4095,7 +4095,7 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
     struct mm_add_if_cfm add_if_cfm;
     int i;
     uint8_t chan_flags = 0;
-    int err;
+    int err = -ENOMEM;
 
     RWNX_DBG(RWNX_FN_ENTRY_STR);
 
@@ -4143,7 +4143,8 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
                    	*/
 
                 if (add_if_cfm.status != 0) {
-                    return -EIO;
+                    err = -EIO;
+					goto error;
                 }
 
                 /* Save the index retrieved from LMAC */
@@ -4217,11 +4218,15 @@ int rwnx_send_scanu_req(struct rwnx_hw *rwnx_hw, struct rwnx_vif *rwnx_vif,
     }
 
     /* Send the SCANU_START_REQ message to LMAC FW */
-    return rwnx_send_msg(rwnx_hw, req, 1,  SCANU_START_CFM_ADDTIONAL, NULL);
+    /* rwnx_send_msg consumes req even on rejection or timeout. */
+    if ((err = rwnx_send_msg(rwnx_hw, req, 1,  SCANU_START_CFM_ADDTIONAL, NULL)))
+        rwnx_hw->scanning = 0;
+    return err;
 error:
     if (req != NULL)
         rwnx_msg_free(rwnx_hw, req);
-    return -ENOMEM;
+    rwnx_hw->scanning = 0;
+    return err;
 }
 
 int rwnx_send_scanu_cancel_req(struct rwnx_hw *rwnx_hw, struct scan_cancel_cfm *cfm)
