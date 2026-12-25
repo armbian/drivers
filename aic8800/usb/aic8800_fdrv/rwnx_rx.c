@@ -1600,6 +1600,29 @@ int reord_flush_tid(struct aicwf_rx_priv *rx_priv, struct sk_buff *skb, u8 tid)
     return 0;
 }
 
+/*
+ * End a station's reorder timers and their work, and keep its state: the platform teardown still walks it.
+ * Call with reception stopped. With enable off the worker does not start the timer again.
+ */
+void reord_stop_sta(struct reord_ctrl_info *reord_info)
+{
+    struct reord_ctrl *preorder_ctrl;
+    u8 i;
+
+    for (i = 0; i < ARRAY_SIZE(reord_info->preorder_ctrl); i++) {
+        preorder_ctrl = &reord_info->preorder_ctrl[i];
+        spin_lock_bh(&preorder_ctrl->reord_list_lock);
+        preorder_ctrl->enable = false;
+        spin_unlock_bh(&preorder_ctrl->reord_list_lock);
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 15, 0))
+        timer_delete_sync(&preorder_ctrl->reord_timer);
+#else
+        del_timer_sync(&preorder_ctrl->reord_timer);
+#endif
+        cancel_work_sync(&preorder_ctrl->reord_timer_work);
+    }
+}
+
 void reord_deinit_sta(struct aicwf_rx_priv* rx_priv, struct reord_ctrl_info *reord_info)
 {
     u8 i = 0;
@@ -1909,7 +1932,7 @@ void reord_timeout_worker(struct work_struct *work)
 
 	spin_lock_bh(&preorder_ctrl->reord_list_lock);
 #if 1//AIDEN
-	if (reord_rxframes_process(rx_priv, preorder_ctrl, true)==true) {
+	if (reord_rxframes_process(rx_priv, preorder_ctrl, true)==true && preorder_ctrl->enable) {
 		mod_timer(&preorder_ctrl->reord_timer, jiffies + msecs_to_jiffies(reorder_timeout/*REORDER_UPDATE_TIME*/));
 	}
 #endif

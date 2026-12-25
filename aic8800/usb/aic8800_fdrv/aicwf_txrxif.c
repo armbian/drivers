@@ -1115,6 +1115,10 @@ static void aicwf_recvframe_queue_deinit(struct list_head *q)
 /* Stop receive delivery but keep rx_priv and the station reorder state for the platform teardown. */
 void aicwf_rx_stop(struct aicwf_rx_priv* rx_priv)
 {
+#ifdef AICWF_RX_REORDER
+    struct reord_ctrl_info *reord_info;
+#endif
+
 	AICWFDBG(LOGINFO, "%s Enter\n", __func__);
 	AICWFDBG(LOGINFO, "stio rx thread\n");
 #ifdef AICWF_SDIO_SUPPORT
@@ -1155,6 +1159,11 @@ void aicwf_rx_stop(struct aicwf_rx_priv* rx_priv)
 	rxbuff_queue_flush(rx_priv);
 #else
 	aicwf_frame_queue_flush(&rx_priv->rxq);
+#endif
+#ifdef AICWF_RX_REORDER
+    /* Their work delivers to the interfaces, which the platform teardown frees next. */
+    list_for_each_entry(reord_info, &rx_priv->stas_reord_list, list)
+        reord_stop_sta(reord_info);
 #endif
 	AICWFDBG(LOGINFO, "%s Exit\n", __func__);
 }
