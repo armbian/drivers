@@ -254,6 +254,18 @@ void aicwf_bus_deinit(struct device *dev)
         rwnx_platform_deinit(sdiodev->rwnx_hw);
 #endif
 
+    if (bus_if->bustx_thread) {
+		AICWFDBG(LOGINFO, "%s stop to bustx_thread!! \r\n", __func__);
+
+
+		complete_all(&bus_if->bustx_trgg);
+        kthread_stop(bus_if->bustx_thread);
+        bus_if->bustx_thread = NULL;
+    }
+
+    rwnx_cmd_mgr_deinit(&usb->cmd_mgr);
+
+    /* Only now: the command worker, which the line above waits for, sends from this buffer. */
     if (bus_if->cmd_buf) {
         #if defined CONFIG_USB_SUPPORT && defined CONFIG_USB_NO_TRANS_DMA_MAP
         #if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 35))
@@ -266,17 +278,6 @@ void aicwf_bus_deinit(struct device *dev)
         #endif
         bus_if->cmd_buf = NULL;
     }
-
-    if (bus_if->bustx_thread) {
-		AICWFDBG(LOGINFO, "%s stop to bustx_thread!! \r\n", __func__);
-
-
-		complete_all(&bus_if->bustx_trgg);
-        kthread_stop(bus_if->bustx_thread);
-        bus_if->bustx_thread = NULL;
-    }
-
-    rwnx_cmd_mgr_deinit(&usb->cmd_mgr);
 
 #ifdef CONFIG_TX_TASKLET//AIDEN tasklet
 	tasklet_kill(&usb->xmit_tasklet);
