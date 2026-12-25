@@ -606,6 +606,16 @@ void rwnx_cmd_mgr_init(struct rwnx_cmd_mgr *cmd_mgr)
     }
 }
 
+/* Before the platform goes: no command is taken any more, those queued are woken, and the worker finishes while
+ * rwnx_hw and its wake sources, which it uses, are still there. */
+void rwnx_cmd_mgr_quiesce(struct rwnx_cmd_mgr *cmd_mgr)
+{
+    if (!cmd_mgr || !cmd_mgr->cmd_wq)
+        return;
+    cmd_mgr->drain(cmd_mgr);
+    flush_workqueue(cmd_mgr->cmd_wq);
+}
+
 void rwnx_cmd_mgr_deinit(struct rwnx_cmd_mgr *cmd_mgr)
 {
     if(cmd_mgr->print && cmd_mgr->drain){
