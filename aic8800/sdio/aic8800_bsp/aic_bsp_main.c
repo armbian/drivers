@@ -448,16 +448,11 @@ static int __init aicbsp_init(void)
 }
 
 void aicbsp_sdio_exit(void);
-extern struct aic_sdio_dev *aicbsp_sdiodev;
 
 static void __exit aicbsp_exit(void)
 {
-#if defined CONFIG_PLATFORM_ROCKCHIP || defined CONFIG_PLATFORM_ROCKCHIP2
-    if(aicbsp_sdiodev){
-    	aicbsp_sdio_exit();
-    }
-#endif
 	sysfs_remove_group(&(aicbsp_pdev->dev.kobj), &aicbsp_attribute_group);
+	aicbsp_sdio_exit();
 	platform_device_del(aicbsp_pdev);
 	platform_device_put(aicbsp_pdev);
 	platform_driver_unregister(&aicbsp_driver);

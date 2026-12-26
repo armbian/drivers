@@ -54,6 +54,8 @@ extern struct semaphore aicbsp_probe_semaphore;
 static const struct sdio_device_id aicbsp_sdmmc_ids[];
 static bool aicbsp_load_fw_in_fdrv = false;
 static bool fdrv_no_reg_sdio = false;
+/* Registration can outlive a failed probe or a removed card. */
+static bool aicbsp_sdio_registered;
 
 #define FW_PATH_MAX 200
 
@@ -395,6 +397,7 @@ static int aicbsp_sdio_probe(struct sdio_func *func,
 
 	if (aicwf_sdio_bus_init(sdiodev) == NULL) {
 		sdio_err("sdio bus init err\r\n");
+		err = -EIO;
 		goto fail;
 	}
 
@@ -406,6 +409,9 @@ static int aicbsp_sdio_probe(struct sdio_func *func,
 fail:
 	aicwf_sdio_func_deinit(sdiodev);
 	dev_set_drvdata(&func->dev, NULL);
+	if (sdiodev->func_msg)
+		dev_set_drvdata(&sdiodev->func_msg->dev, NULL);
+	aicbsp_sdiodev = NULL;
 	kfree(sdiodev);
 	kfree(bus_if);
 	return err;
@@ -447,7 +453,11 @@ static void aicbsp_sdio_remove(struct sdio_func *func)
 	aicwf_sdio_release(sdiodev);
 	aicwf_sdio_func_deinit(sdiodev);
 
-	dev_set_drvdata(&sdiodev->func->dev, NULL);
+	if (dev_get_drvdata(&sdiodev->func->dev) == bus_if)
+		dev_set_drvdata(&sdiodev->func->dev, NULL);
+	if (sdiodev->func_msg && dev_get_drvdata(&sdiodev->func_msg->dev) == bus_if)
+		dev_set_drvdata(&sdiodev->func_msg->dev, NULL);
+	aicbsp_sdiodev = NULL;
 	kfree(sdiodev);
 
 done:
@@ -650,26 +660,37 @@ static void aicbsp_platform_power_off(void)
 }
 
 
+/* Power transitions are serialized by aicbsp_power_lock. */
 int aicbsp_sdio_init(void)
 {
+	int ret;
 
-	if (sdio_register_driver(&aicbsp_sdio_driver)) {
-		return -1;
-	} else {
-		//may add mmc_rescan here
-	}
-	if (down_timeout(&aicbsp_probe_semaphore, msecs_to_jiffies(2000)) != 0){
-		printk("%s aicbsp_sdio_probe fail\r\n", __func__);
-		return -1;
+	if (aicbsp_sdio_registered)
+		return -EBUSY;
+
+	sema_init(&aicbsp_probe_semaphore, 0);
+	ret = sdio_register_driver(&aicbsp_sdio_driver);
+	if (ret)
+		return ret;
+
+	aicbsp_sdio_registered = true;
+	if (down_timeout(&aicbsp_probe_semaphore, msecs_to_jiffies(2000)) ||
+	    !aicbsp_sdiodev) {
+		sdio_err("SDIO probe failed\n");
+		aicbsp_sdio_exit();
+		return -ENODEV;
 	}
 
-	
 	return 0;
 }
 
 void aicbsp_sdio_exit(void)
 {
+	if (!aicbsp_sdio_registered)
+		return;
+
 	sdio_unregister_driver(&aicbsp_sdio_driver);
+	aicbsp_sdio_registered = false;
 }
 
 void aicbsp_sdio_release(struct aic_sdio_dev *sdiodev)
