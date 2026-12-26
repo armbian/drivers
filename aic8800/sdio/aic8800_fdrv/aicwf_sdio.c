@@ -2846,9 +2846,8 @@ static void aicwf_sdio_enq_rxpkt(struct aic_sdio_dev *sdiodev, struct sk_buff *p
 		return;
 	}
 	#endif
-	spin_unlock_irqrestore(&rx_priv->rxqlock, flags);
-
 	atomic_inc(&rx_priv->rx_cnt);
+	spin_unlock_irqrestore(&rx_priv->rxqlock, flags);
 }
 
 
@@ -2884,8 +2883,17 @@ void aicwf_sdio_hal_irqhandler(struct sdio_func *func)
 	}
 
 #ifdef CONFIG_PREALLOC_RX_SKB
-	if (list_empty(&aic_rx_buff_list.rxbuff_list)) {
-		printk("%s %d, rxbuff list is empty\n", __func__, __LINE__);
+	/*
+	 * The SDIO IRQ thread holds the host. Give the RX worker at most
+	 * one tick to return a buffer. OOB can run in the RX worker itself.
+	 */
+#ifndef CONFIG_OOB
+	if (!wait_event_timeout(aic_rx_buff_list.available,
+				atomic_read(&aic_rx_buff_list.rxbuff_list_len) > 0, 1)) {
+#else
+	if (!atomic_read(&aic_rx_buff_list.rxbuff_list_len)) {
+#endif
+		pr_warn_ratelimited("%s: no RX buffer available\n", __func__);
 		rwnx_wakeup_unlock(sdiodev->rwnx_hw->ws_irqrx);
 		return;
 	}

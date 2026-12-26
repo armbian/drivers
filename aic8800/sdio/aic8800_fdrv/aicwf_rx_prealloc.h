@@ -2,6 +2,7 @@
 #define _AICWF_RX_PREALLOC_H_
 
 #ifdef CONFIG_PREALLOC_RX_SKB
+#include <linux/wait.h>
 struct rx_buff {
     struct list_head queue;
     unsigned char *data;
@@ -14,6 +15,7 @@ struct rx_buff {
 struct aicwf_rx_buff_list {
     struct list_head rxbuff_list;
     atomic_t rxbuff_list_len;
+    wait_queue_head_t available;
 };
 
 struct rx_buff *aicwf_prealloc_rxbuff_alloc(spinlock_t *lock);

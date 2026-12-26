@@ -344,8 +344,8 @@ int aicwf_process_rxframes(struct aicwf_rx_priv *rx_priv)
 				msg = kmalloc(aggr_len+4, GFP_KERNEL);
 				if (msg == NULL) {
 					txrx_err("no more space for msg!\n");
-					aicwf_prealloc_rxbuff_free(buffer, &rx_priv->rxbuff_lock);
-					return -EBADE;
+					/* Release the buffer and balance rx_cnt below. */
+					break;
 				}
 
 				memcpy(msg, data, aggr_len + 4);

@@ -47,6 +47,7 @@ void aicwf_prealloc_rxbuff_free(struct rx_buff *rxbuff, spinlock_t *lock)
 	list_add_tail(&rxbuff->queue, &aic_rx_buff_list.rxbuff_list);
 	atomic_inc(&aic_rx_buff_list.rxbuff_list_len);
     spin_unlock_irqrestore(lock, flags);
+    wake_up(&aic_rx_buff_list.available);
 }
 
 int aicwf_prealloc_init()
@@ -56,6 +57,8 @@ int aicwf_prealloc_init()
 
     printk("%s enter\n", __func__);
     INIT_LIST_HEAD(&aic_rx_buff_list.rxbuff_list);
+    atomic_set(&aic_rx_buff_list.rxbuff_list_len, 0);
+    init_waitqueue_head(&aic_rx_buff_list.available);
     
 	for (i = 0 ; i < aic_rxbuff_num_max ; i++) {
         rxbuff = kzalloc(sizeof(struct rx_buff), GFP_KERNEL);
