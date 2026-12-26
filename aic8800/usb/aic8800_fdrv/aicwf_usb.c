@@ -1831,6 +1831,9 @@ static int aicwf_usb_bus_txdata(struct device *dev, struct sk_buff *skb)
             align = ((unsigned long)(usb_buf->usb_align_data)) & (align_param - 1);
             buf_align = usb_buf->usb_align_data + (align_param - align);
             memcpy(buf_align, buf, buf_len);
+        } else {
+            /* send it unaligned, as without CONFIG_USB_ALIGN_DATA */
+            buf_align = buf;
         }
     } else {
         buf_align = buf;
