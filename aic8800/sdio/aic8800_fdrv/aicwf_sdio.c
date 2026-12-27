@@ -6,6 +6,7 @@
  * Copyright (C) AICSemi 2018-2020
  */
 #include <linux/interrupt.h>
+#include <linux/rtnetlink.h>
 #include <linux/completion.h>
 #include <linux/mmc/sdio.h>
 #include <linux/mmc/sdio_ids.h>
@@ -1079,9 +1080,6 @@ static int aicwf_sdio_suspend(struct device *dev)
 		sdio_release_host(sdiodev->func);
 	}
 #endif
-    atomic_set(&sdiodev->is_bus_suspend, 1);
-//    smp_mb();
-
 #if defined(CONFIG_AUTO_POWERSAVE)
     if(aicwf_wakeup_lock_status(sdiodev->rwnx_hw)) {
         printk("%s ws active dont suspend", __func__);
@@ -1101,6 +1099,11 @@ static int aicwf_sdio_suspend(struct device *dev)
         return -EBUSY;
     }
 #endif
+
+	/* Finish any in-flight regulatory update before stopping SDIO. */
+	rtnl_lock();
+	atomic_set(&sdiodev->is_bus_suspend, 1);
+	rtnl_unlock();
 
 	sdio_dbg("%s exit\n", __func__);
 
@@ -1126,10 +1129,6 @@ static int aicwf_sdio_resume(struct device *dev)
 //	rwnx_disable_hostwake_irq();
 //#endif
 	//dev_pm_clear_wake_irq(dev);
-	list_for_each_entry_safe(rwnx_vif, tmp, &sdiodev->rwnx_hw->vifs, list) {
-		if (rwnx_vif->ndev)
-			netif_device_attach(rwnx_vif->ndev);
-	}
 
 	#if defined(CONFIG_SDIO_PWRCTRL)
 	aicwf_sdio_pwr_stctl(sdiodev, SDIO_ACTIVE_ST);
@@ -1163,8 +1162,22 @@ static int aicwf_sdio_resume(struct device *dev)
 		sdio_release_host(sdiodev->func);
 	}
 #endif
-    atomic_set(&sdiodev->is_bus_suspend, 0);
-//    smp_mb();
+	rtnl_lock();
+	atomic_set(&sdiodev->is_bus_suspend, 0);
+#ifdef CONFIG_RWNX_FULLMAC
+	if (sdiodev->chan_config_pending) {
+		sdiodev->chan_config_pending = false;
+		if (rwnx_send_me_chan_config_req(sdiodev->rwnx_hw,
+						 sdiodev->pending_alpha2))
+			sdio_err("channel update failed on resume\n");
+	}
+#endif
+	list_for_each_entry_safe(rwnx_vif, tmp, &sdiodev->rwnx_hw->vifs, list) {
+		if (rwnx_vif->ndev)
+			netif_device_attach(rwnx_vif->ndev);
+	}
+	rtnl_unlock();
+
 	#ifdef CONFIG_WIFI_SUSPEND_FOR_LINUX
 	rwnx_set_wifi_suspend('0');
 	#endif//CONFIG_WIFI_SUSPEND_FOR_LINUX

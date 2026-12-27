@@ -5656,6 +5656,22 @@ static void rwnx_set_vers(struct rwnx_hw *rwnx_hw)
 			 (vers & (0xff <<  8)) >>  8, (vers & (0xff <<  0)) >>  0);
 }
 
+/* cfg80211 calls the regulatory notifier with RTNL held. */
+static void rwnx_update_channels(struct rwnx_hw *hw, char *alpha2)
+{
+	struct aic_sdio_dev *sdio = hw->sdiodev;
+
+	if (atomic_read(&sdio->is_bus_suspend)) {
+		/* Keep the latest domain, not a pointer into the request. */
+		memcpy(sdio->pending_alpha2, alpha2, 2);
+		sdio->pending_alpha2[2] = '\0';
+		sdio->chan_config_pending = true;
+		return;
+	}
+
+	rwnx_send_me_chan_config_req(hw, alpha2);
+}
+
 static void rwnx_reg_notifier(struct wiphy *wiphy,
 							  struct regulatory_request *request)
 {
@@ -5692,7 +5708,7 @@ static void rwnx_reg_notifier(struct wiphy *wiphy,
 		rwnx_hw->last_time = now;
 
 		if (testmode == 0)
-			rwnx_send_me_chan_config_req(rwnx_hw, &request->alpha2[0]);
+			rwnx_update_channels(rwnx_hw, request->alpha2);
 	}
 
 	// For now trust all initiator
@@ -5709,7 +5725,7 @@ static void rwnx_reg_notifier(struct wiphy *wiphy,
 		rwnx_hw->sdiodev->chipid == PRODUCT_ID_AIC8800D80N ||
 		rwnx_hw->sdiodev->chipid == PRODUCT_ID_AIC8800D80WN ||
 		rwnx_hw->sdiodev->chipid == PRODUCT_ID_AIC8800D80X2) && testmode == 0)){
-			rwnx_send_me_chan_config_req(rwnx_hw, &request->alpha2[0]);
+			rwnx_update_channels(rwnx_hw, request->alpha2);
 		}
 }
 

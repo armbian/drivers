@@ -157,6 +157,11 @@ struct aic_sdio_dev {
 	spinlock_t wslock;//AIDEN test
 	bool oob_enable;
     atomic_t is_bus_suspend;
+#ifdef CONFIG_RWNX_FULLMAC
+	/* Regulatory notifications and PM transitions serialize on RTNL. */
+	bool chan_config_pending;
+	char pending_alpha2[3];
+#endif
 
 #ifdef CONFIG_TEMP_CONTROL
 	spinlock_t tx_flow_lock;
