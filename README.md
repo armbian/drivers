@@ -4,6 +4,7 @@ Out-of-tree Linux kernel drivers that Armbian maintains. One folder per driver.
 
 | Folder | Hardware | Source repository | Branch | Commit |
 |---|---|---|---|---|
+| `aic8800` | AICSemi AIC8800 (SDIO, USB, PCIe) | [radxa-pkg/aic8800](https://github.com/radxa-pkg/aic8800) | `main` | `d0b8883ce132` |
 | `rtl8189es` | Realtek RTL8189ES | [EvilOlaf/rtl8189ES_linux](https://github.com/EvilOlaf/rtl8189ES_linux) | `master` | `5870357e6e9e` |
 | `rtl8189fs` | Realtek RTL8189FS | [EvilOlaf/rtl8189ES_linux](https://github.com/EvilOlaf/rtl8189ES_linux) | `rtl8189fs` | `d5422bb0d088` |
 | `rtl8192eu` | Realtek RTL8192EU | [EvilOlaf/rtl8192eu-linux-driver](https://github.com/EvilOlaf/rtl8192eu-linux-driver) | `realtek-4.4.x` | `02e13e85f63c` |
@@ -27,3 +28,10 @@ Import tool: `git filter-repo --to-subdirectory-filter <folder>`.
 Firmware is never imported, not even in history: it belongs in
 [armbian/firmware](https://github.com/armbian/firmware).
 `swt6621s` was filtered with `git filter-repo --path swt6621s/firmware/ --invert-paths`.
+`aic8800` keeps only the driver folders of its source, as `sdio/`, `usb/` and `pcie/`, without the
+firmware that the SDK carries as C arrays (`aicwf_firmware_array.[ch]`) and as files (PCIe `deb/`).
+
+## Notes
+
+- `aic8800`: Radxa's `debian/patches` are commits on top of the import, and so are its open pull requests.
+  The kernel build uses `sdio/` and `usb/`; `pcie/` is not wired in.
