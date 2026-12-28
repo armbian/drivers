@@ -29,7 +29,6 @@
 #include "aic8800d80_compat.h"
 #include "aic8800d80n_compat.h"
 #include "aic8800d80x2_compat.h"
-#include "aicwf_firmware_array.h"
 #define FW_PATH_MAX 200
 
 extern int adap_test;
