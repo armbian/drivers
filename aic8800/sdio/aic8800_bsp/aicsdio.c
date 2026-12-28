@@ -520,12 +520,19 @@ static int aicbsp_sdio_resume(struct device *dev)
 	return 0;
 }
 
+#define AICBSP_SDIO_IDS(_vendor) \
+	.class = SDIO_CLASS_WLAN, .vendor = (_vendor), .device = SDIO_ANY_ID
+
 static const struct sdio_device_id aicbsp_sdmmc_ids[] = {
-	{SDIO_DEVICE_CLASS(SDIO_CLASS_WLAN)},
+	{ AICBSP_SDIO_IDS(SDIO_VENDOR_ID_AIC8801) },
+	{ AICBSP_SDIO_IDS(SDIO_VENDOR_ID_AIC8800D80) },
 	{ },
 };
 
-MODULE_DEVICE_TABLE(sdio, aicbsp_sdmmc_ids);
+/*
+ * No MODULE_DEVICE_TABLE: this module only does something when
+ * aic8800_fdrv_sdio asks for it, and that one pulls it in.
+ */
 
 static const struct dev_pm_ops aicbsp_sdio_pm_ops = {
 	SET_SYSTEM_SLEEP_PM_OPS(aicbsp_sdio_suspend, aicbsp_sdio_resume)
