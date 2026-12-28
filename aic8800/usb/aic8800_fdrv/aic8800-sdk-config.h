@@ -1,0 +1,65 @@
+/* SPDX-License-Identifier: GPL-2.0 */
+/*
+ * Feature switches of aic8800_fdrv_usb, as the SDK's Makefile sets them for
+ * a generic Linux platform.
+ */
+#ifndef __AIC8800_SDK_USB_FDRV_CONFIG_H
+#define __AIC8800_SDK_USB_FDRV_CONFIG_H
+
+#define AICWF_ARP_OFFLOAD	1
+#define AICWF_RX_REORDER	1
+#define AICWF_USB_SUPPORT	1
+#define CONFIG_ALIGN_8BYTES	1
+#define CONFIG_COEX	1
+#define CONFIG_DPD	1
+#define CONFIG_FILTER_TCP_ACK	1
+#define CONFIG_FORCE_DPD_CALIB	1
+#define CONFIG_MAC_RANDOM_IF_NO_MAC_IN_EFUSE	1
+#define CONFIG_MCC	1
+#define CONFIG_PREALLOC_RX_SKB	1
+#define CONFIG_PREALLOC_TXQ	1
+#define CONFIG_RFTEST	1
+#define CONFIG_ROM_PATCH_EN	1
+#define CONFIG_RWNX_DBG	1
+#define CONFIG_RWNX_FULLMAC	1
+#define CONFIG_RWNX_P2P_DEBUGFS	1
+#define CONFIG_RWNX_RADAR	1
+#define CONFIG_RX_NETIF_RECV_SKB	1
+#define CONFIG_START_FROM_BOOTROM	1
+#define CONFIG_STA_SCAN_WHEN_P2P_WORKING	1
+#define CONFIG_SUPPORT_REALTIME_CHANGE_MAC	1
+#define CONFIG_TXRX_THREAD_PRIO	1
+#define CONFIG_USB_BT	1
+#define CONFIG_USB_MSG_IN_EP	1
+#define CONFIG_USB_MSG_OUT_EP	1
+#define CONFIG_USER_MAX	1
+#define CONFIG_USE_USB_ZERO_PACKET	1
+#define CONFIG_VRF_DCDC_MODE	1
+#define NX_CHAN_CTXT_CNT	3
+#define NX_MU_GROUP_MAX	62
+#define NX_REMOTE_STA_MAX	32
+#define NX_REMOTE_STA_MAX_FOR_OLD_IC	8
+#define NX_TXDESC_CNT	64
+#define NX_TX_MAX_RATES	4
+#define NX_TXQ_CNT	5
+#define NX_VIRT_DEV_MAX	4
+#define USE_5G	1
+
+#define DEFAULT_COUNTRY_CODE	"00"
+
+#ifdef CONFIG_DEBUG_FS
+#define CONFIG_RWNX_DEBUGFS	1
+#define CONFIG_RWNX_UM_HELPER_DFLT	"/dini/dini_bin/rwnx_umh.sh"
+#endif
+
+#ifdef CONFIG_WIRELESS_EXT
+#define CONFIG_USE_WIRELESS_EXT	1
+#endif
+
+#ifdef CONFIG_ARCH_SUN60IW2P1
+#define CONFIG_USB_NO_TRANS_DMA_MAP	1
+#else
+#define CONFIG_USB_ALIGN_DATA	1
+#endif
+
+#endif
