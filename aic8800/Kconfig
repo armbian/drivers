@@ -2,7 +2,7 @@
 #
 # AIC8800 vendor SDK drivers (SDIO and USB).
 #
-# In-tree build: copy Kconfig, Makefile, sdio/ and usb/ to
+# In-tree build: copy Kconfig, Makefile, aic8800-sdk-fw.h, sdio/ and usb/ to
 # drivers/net/wireless/aic8800_sdk/, source this file from
 # drivers/net/wireless/Kconfig and add
 #   obj-y += aic8800_sdk/
