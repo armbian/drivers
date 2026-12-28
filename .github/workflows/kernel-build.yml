@@ -37,19 +37,19 @@ jobs:
           - board: orangepi4-lts
             family: rockchip64
             branch: current
-            drivers: rtl8189es rtl8189fs rtl8192eu rtl8723ds rtl8852bs uwe5622
+            drivers: rtl8189es rtl8189fs rtl8192eu rtl8723ds rtl8852bs uwe5622 aic8800
           - board: orangepi4-lts
             family: rockchip64
             branch: edge
-            drivers: rtl8189es rtl8189fs rtl8192eu rtl8723ds rtl8852bs uwe5622 swt6621s
+            drivers: rtl8189es rtl8189fs rtl8192eu rtl8723ds rtl8852bs uwe5622 swt6621s aic8800
           - board: orangepi3b
             family: rk35xx
             branch: vendor
-            drivers: rtl8189es rtl8189fs rtl8192eu rtl8852bs uwe5622 swt6621s
+            drivers: rtl8189es rtl8189fs rtl8192eu rtl8852bs uwe5622 swt6621s aic8800
           - board: orangepi3b
             family: rk35xx
             branch: vendor-next
-            drivers: rtl8189es rtl8189fs rtl8192eu rtl8852bs uwe5622
+            drivers: rtl8189es rtl8189fs rtl8192eu rtl8852bs uwe5622 aic8800
           - board: orangepizero2
             family: sunxi64
             branch: legacy
@@ -57,11 +57,11 @@ jobs:
           - board: orangepizero2
             family: sunxi64
             branch: current
-            drivers: rtl8189es rtl8189fs rtl8192eu uwe5622 swt6621s
+            drivers: rtl8189es rtl8189fs rtl8192eu uwe5622 swt6621s aic8800
           - board: orangepizero2
             family: sunxi64
             branch: edge
-            drivers: rtl8189es rtl8189fs rtl8192eu uwe5622 swt6621s
+            drivers: rtl8189es rtl8189fs rtl8192eu uwe5622 swt6621s aic8800
     env:
       BOARD: ${{ matrix.board }}
       FAMILY: ${{ matrix.family }}
