@@ -18,8 +18,9 @@ config AIC8800_SDK_SDIO
 	depends on m
 	depends on MMC && CFG80211 && INET
 	depends on RFKILL || !RFKILL
-	# These drive the same SDIO IDs
-	depends on !AIC8800_WLAN_SUPPORT && !BT_AIC
+	# These drive the same SDIO IDs. Not "!FOO": that is m, not n, if FOO=m.
+	depends on AIC8800_WLAN_SUPPORT!=m && AIC8800_WLAN_SUPPORT!=y
+	depends on BT_AIC!=m && BT_AIC!=y
 	help
 	  WiFi driver for the SDIO variants of AIC8800, AIC8800DC/DW,
 	  AIC8800D80, AIC8800D80N and AIC8800D80X2.
