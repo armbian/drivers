@@ -12,6 +12,7 @@
  */
 
 #include <linux/list.h>
+#include <linux/platform_device.h>
 #include <linux/version.h>
 #include <linux/delay.h>
 #include <linux/vmalloc.h>
@@ -502,7 +503,13 @@ int rwnx_load_firmware(u32 **fw_buf, const char *name, struct device *device)
 	char fw_dir[AICBSP_FW_PATH_MAX];
 
 	get_fw_path(fw_dir);
-	return aic8800_sdk_load_fw((void **)fw_buf, fw_dir, name, device);
+
+	/*
+	 * Not with "device", which is SDIO function 1: request_firmware() leaves
+	 * the file name in the device's devres list, and then aic8800_fdrv can't
+	 * bind to it ("Resources present before probing").
+	 */
+	return aic8800_sdk_load_fw((void **)fw_buf, fw_dir, name, &aicbsp_pdev->dev);
 }
 
 extern int testmode;

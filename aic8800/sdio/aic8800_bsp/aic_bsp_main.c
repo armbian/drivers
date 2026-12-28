@@ -19,7 +19,7 @@ int aicwf_dbg_level_bsp = LOGERROR;
 
 struct semaphore aicbsp_probe_semaphore;
 
-static struct platform_device *aicbsp_pdev;
+struct platform_device *aicbsp_pdev;
 
 const struct aicbsp_firmware *aicbsp_firmware_list = fw_u02;
 

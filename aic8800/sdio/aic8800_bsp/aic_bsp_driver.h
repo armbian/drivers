@@ -589,6 +589,7 @@ struct aicbsp_info_t {
 
 extern struct aicbsp_info_t aicbsp_info;
 extern struct mutex aicbsp_power_lock;
+extern struct platform_device *aicbsp_pdev;
 extern const struct aicbsp_firmware *aicbsp_firmware_list;
 extern const struct aicbsp_firmware fw_u02[];
 extern const struct aicbsp_firmware fw_u03[];
