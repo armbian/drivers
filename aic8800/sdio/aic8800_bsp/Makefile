@@ -16,5 +16,4 @@ aic8800_bsp_sdio-y := \
 	aic_bsp_driver.o \
 	aicsdio.o \
 	aicsdio_txrxif.o \
-	md5.o \
 	aicwf_txq_prealloc.o

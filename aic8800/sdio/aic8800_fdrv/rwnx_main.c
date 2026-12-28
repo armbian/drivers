@@ -6675,21 +6675,18 @@ static void __exit rwnx_mod_exit(void)
 }
 
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
-MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
-#else
-MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
-#endif
-#endif
-
 module_init(rwnx_mod_init);
 module_exit(rwnx_mod_exit);
 
-MODULE_FIRMWARE(RWNX_CONFIG_FW_NAME);
 
 MODULE_DESCRIPTION(RW_DRV_DESCRIPTION);
 MODULE_VERSION(RWNX_VERS_MOD);
 MODULE_AUTHOR(RW_DRV_COPYRIGHT " " RW_DRV_AUTHOR);
 MODULE_LICENSE("GPL");
 
+
+MODULE_FIRMWARE("aic8800/SDIO/aic8800/aic_userconfig.txt");
+MODULE_FIRMWARE("aic8800/SDIO/aic8800D80/aic_userconfig_8800d80.txt");
+MODULE_FIRMWARE("aic8800/SDIO/aic8800D80N/aic_userconfig_8800d80n.txt");
+MODULE_FIRMWARE("aic8800/SDIO/aic8800D80X2/aic_userconfig_8800d80x2.txt");
+MODULE_FIRMWARE("aic8800/SDIO/aic8800DC/aic_userconfig_8800dc.txt");

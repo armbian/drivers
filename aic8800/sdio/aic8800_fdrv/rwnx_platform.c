@@ -14,6 +14,7 @@
 #include <linux/vmalloc.h>
 
 #include "rwnx_platform.h"
+#include "../../aic8800-sdk-fw.h"
 #include "reg_access.h"
 #include "hal_desc.h"
 #include "rwnx_main.h"
@@ -30,13 +31,9 @@
 #ifdef AICWF_USB_SUPPORT
 #include "aicwf_usb.h"
 #endif
-#include "md5.h"
 #include "aicwf_compat_8800dc.h"
 #include "aicwf_compat_8800d80.h"
 
-#ifdef CONFIG_USE_FW_REQUEST
-#include <linux/firmware.h>
-#endif
 
 #define FW_PATH_MAX_LEN 200
 extern char aic_fw_path[FW_PATH_MAX_LEN];
@@ -547,14 +544,6 @@ static int rwnx_plat_tl4_fw_upload(struct rwnx_plat *rwnx_plat, u8 *fw_addr,
 }
 #endif
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
-MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
-#else
-MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
-#endif
-#endif
-
 #if 0
 /**
  * rwnx_plat_bin_fw_upload() - Load the requested binary FW into embedded side.
@@ -597,169 +586,10 @@ static int rwnx_plat_bin_fw_upload(struct rwnx_plat *rwnx_plat, u8 *fw_addr,
 }
 #endif
 
-#define MD5(x) x[0],x[1],x[2],x[3],x[4],x[5],x[6],x[7],x[8],x[9],x[10],x[11],x[12],x[13],x[14],x[15]
-#define MD5PINRT "file md5:%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x\r\n"
 
 static int rwnx_load_firmware(u32 **fw_buf, const char *name, struct device *device)
 {
-#ifdef CONFIG_USE_FW_REQUEST
-	const struct firmware *fw = NULL;
-	u32 *dst = NULL;
-	void *buffer=NULL;
-	MD5_CTX md5;
-	unsigned char decrypt[16];
-	int size = 0;
-	int ret = 0;
-
-	printk("%s: request firmware = %s \n", __func__ ,name);
-
-	ret = request_firmware(&fw, name, NULL);
-
-	if (ret < 0) {
-		printk("Load %s fail\n", name);
-		release_firmware(fw);
-		return -1;
-	}
-
-	size = fw->size;
-	dst = (u32 *)fw->data;
-
-	if (size <= 0) {
-		printk("wrong size of firmware file\n");
-		release_firmware(fw);
-		return -1;
-	}
-
-
-	buffer = vmalloc(size);
-	memset(buffer, 0, size);
-	memcpy(buffer, dst, size);
-
-	*fw_buf = buffer;
-
-	MD5Init(&md5);
-	MD5Update(&md5, (unsigned char *)buffer, size);
-	MD5Final(&md5, decrypt);
-	printk(MD5PINRT, MD5(decrypt));
-
-	release_firmware(fw);
-
-	return size;
-#else
-    void *buffer = NULL;
-    char *path = NULL;
-    struct file *fp = NULL;
-    int size = 0, len = 0;// i = 0;
-    ssize_t rdlen = 0;
-    //u32 *src = NULL, *dst = NULL;
-	MD5_CTX md5;
-	unsigned char decrypt[16];
-
-    /* get the firmware path */
-    path = __getname();
-    if (!path) {
-        *fw_buf = NULL;
-        return -1;
-    }
-	
-	len = snprintf(path, FW_PATH_MAX_LEN, "%s/%s", aic_fw_path, name);
-
-    //len = snprintf(path, FW_PATH_MAX_LEN, "%s", name);
-    if (len >= FW_PATH_MAX_LEN) {
-        AICWFDBG(LOGERROR, "%s: %s file's path too long\n", __func__, name);
-        *fw_buf = NULL;
-        __putname(path);
-        return -1;
-    }
-
-    AICWFDBG(LOGINFO, "%s :firmware path = %s  \n", __func__, path);
-
-    /* open the firmware file */
-    fp = filp_open(path, O_RDONLY, 0);
-    if (IS_ERR_OR_NULL(fp)) {
-        AICWFDBG(LOGERROR, "%s: %s file failed to open\n", __func__, name);
-        *fw_buf = NULL;
-        __putname(path);
-        fp = NULL;
-        return -1;
-    }
-
-    size = i_size_read(file_inode(fp));
-    if (size <= 0) {
-        AICWFDBG(LOGERROR, "%s: %s file size invalid %d\n", __func__, name, size);
-        *fw_buf = NULL;
-        __putname(path);
-        filp_close(fp, NULL);
-        fp = NULL;
-        return -1;
-    }
-
-    /* start to read from firmware file */
-    buffer = kzalloc(size + 1, GFP_KERNEL);
-    if (!buffer) {
-        *fw_buf = NULL;
-        __putname(path);
-        filp_close(fp, NULL);
-        fp = NULL;
-        return -1;
-    }
-
-    #if LINUX_VERSION_CODE > KERNEL_VERSION(4, 13, 16)
-    rdlen = kernel_read(fp, buffer, size, &fp->f_pos);
-    #else
-    rdlen = kernel_read(fp, fp->f_pos, buffer, size);
-    #endif
-
-    *((char*)buffer + size) = 0;
-    if (size != rdlen) {
-        AICWFDBG(LOGERROR, "%s: %s file rdlen invalid %d\n", __func__, name, (int)rdlen);
-        *fw_buf = NULL;
-        __putname(path);
-        filp_close(fp, NULL);
-        fp = NULL;
-        kfree(buffer);
-        buffer = NULL;
-        return -1;
-    }
-    if (rdlen > 0) {
-        fp->f_pos += rdlen;
-    }
-
-#if 0
-    /*start to transform the data format*/
-    src = (u32 *)buffer;
-    dst = (u32 *)kzalloc(size, GFP_KERNEL);
-
-    if (!dst) {
-        *fw_buf = NULL;
-        __putname(path);
-        filp_close(fp, NULL);
-        fp = NULL;
-        kfree(buffer);
-        buffer = NULL;
-        return -1;
-    }
-
-    for (i = 0; i < (size/4); i++) {
-        dst[i] = src[i];
-    }
-#endif
-
-    __putname(path);
-    filp_close(fp, NULL);
-    fp = NULL;
-    //kfree(buffer);
-    //buffer = NULL;
-    *fw_buf = (u32*)buffer;
-
-	MD5Init(&md5);
-	MD5Update(&md5, (unsigned char *)buffer, size);
-	MD5Final(&md5, decrypt);
-
-	AICWFDBG(LOGINFO, MD5PINRT, MD5(decrypt));
-
-    return size;
-#endif
+	return aic8800_sdk_load_fw((void **)fw_buf, aic_fw_path, name, device);
 }
 
 
@@ -778,12 +608,8 @@ int rwnx_request_firmware_common(struct rwnx_hw *rwnx_hw, u32** buffer, const ch
 
 static void rwnx_restore_firmware(u32 **fw_buf)
 {
-#ifdef CONFIG_USE_FW_REQUEST
 	vfree(*fw_buf);
-#else
-	kfree(*fw_buf);
-#endif
-    *fw_buf = NULL;
+	*fw_buf = NULL;
 }
 
 
@@ -2164,158 +1990,7 @@ void rwnx_plat_userconfig_parsing_8800d80x2(char *buffer, int size)
 
 static int aic_load_firmware(u32 ** fw_buf, char *fw_path,const char *name, struct device *device)
 {
-#ifdef CONFIG_USE_FW_REQUEST
-	const struct firmware *fw = NULL;
-	u32 *dst = NULL;
-	void *buffer=NULL;
-	MD5_CTX md5;
-	unsigned char decrypt[16];
-	int size = 0;
-	int ret = 0;
-	
-	AICWFDBG(LOGINFO, "%s: request firmware = %s \n", __func__ ,name);
-	
-	ret = request_firmware(&fw, name, NULL);
-		
-	if (ret < 0) {
-		AICWFDBG(LOGERROR, "Load %s fail\n", name);
-		release_firmware(fw);
-		return -1;
-	}
-		
-	size = fw->size;
-	dst = (u32 *)fw->data;
-	
-	if (size <= 0) {
-		AICWFDBG(LOGERROR, "wrong size of firmware file\n");
-		release_firmware(fw);
-		return -1;
-	}
-	
-	buffer = vmalloc(size);
-	memset(buffer, 0, size);
-	memcpy(buffer, dst, size);
-		
-	*fw_buf = buffer;
-	
-	MD5Init(&md5);
-	MD5Update(&md5, (unsigned char *)buffer, size);
-	MD5Final(&md5, decrypt);
-	AICWFDBG(LOGINFO, MD5PINRT, MD5(decrypt));
-		
-	release_firmware(fw);
-		
-	return size;
-#else
-    void *buffer=NULL;
-    char *path=NULL;
-    struct file *fp=NULL;
-    int size = 0, len=0;//, i=0;
-    ssize_t rdlen=0;
-    //u32 *src=NULL, *dst = NULL;
-
-    /* get the firmware path */
-    path = __getname();
-    if (!path){
-            *fw_buf=NULL;
-            return -1;
-    }
-
-	len = sprintf(path, "%s/%s",fw_path, name);
-
-    AICWFDBG(LOGINFO, "%s :firmware path = %s  \n", __func__ ,path);
-
-
-    /* open the firmware file */
-    fp=filp_open(path, O_RDONLY, 0);
-    if(IS_ERR(fp) || (!fp)){
-		printk("%s: %s file failed to open\n", __func__, name);
-		if(IS_ERR(fp)){
-			printk("is_Err\n");
-		}
-		if((!fp)){
-			printk("null\n");
-		}
-		*fw_buf=NULL;
-		__putname(path);
- 		fp=NULL;
-		return -1;
-    }
-
-    size = i_size_read(file_inode(fp));
-    if(size<=0){
-            printk("%s: %s file size invalid %d\n", __func__, name, size);
-            *fw_buf=NULL;
-            __putname(path);
-            filp_close(fp,NULL);
-            fp=NULL;
-            return -1;
-	}
-
-    /* start to read from firmware file */
-    buffer = vmalloc(size);
-    memset(buffer, 0, size);
-    if(!buffer){
-            *fw_buf=NULL;
-            __putname(path);
-            filp_close(fp,NULL);
-            fp=NULL;
-            return -1;
-    }
-
-
-    #if LINUX_VERSION_CODE > KERNEL_VERSION(4, 13, 16)
-    rdlen = kernel_read(fp, buffer, size, &fp->f_pos);
-    #else
-    rdlen = kernel_read(fp, fp->f_pos, buffer, size);
-    #endif
-
-    if(size != rdlen){
-            printk("%s: %s file rdlen invalid %d %d\n", __func__, name, (int)rdlen, size);
-            *fw_buf=NULL;
-            __putname(path);
-            filp_close(fp,NULL);
-            fp=NULL;
-            vfree(buffer);
-            buffer=NULL;
-            return -1;
-    }
-    if(rdlen > 0){
-            fp->f_pos += rdlen;
-            //printk("f_pos=%d\n", (int)fp->f_pos);
-    }
-
-#if 0
-   /*start to transform the data format*/
-    src = (u32*)buffer;
-    //printk("malloc dst\n");
-    dst = (u32*)vmalloc(size);
-    memset(dst, 0, size);
-
-    if(!dst){
-            *fw_buf=NULL;
-            __putname(path);
-            filp_close(fp,NULL);
-            fp=NULL;
-            vfree(buffer);
-            buffer=NULL;
-            return -1;
-    }
-
-    for(i=0;i<(size/4);i++){
-            dst[i] = src[i];
-    }
-#endif
-
-    __putname(path);
-    filp_close(fp,NULL);
-    fp=NULL;
-    //vfree(buffer);
-    //buffer=NULL;
-    *fw_buf = (u32 *)buffer;
-
-    return size;
-#endif
+	return aic8800_sdk_load_fw((void **)fw_buf, fw_path, name, device);
 }
 
 
@@ -3459,16 +3134,3 @@ struct device *rwnx_platform_get_dev(struct rwnx_plat *rwnx_plat)
 #endif
 	return &(rwnx_plat->pci_dev->dev);
 }
-
-
-#ifndef CONFIG_RWNX_SDM
-MODULE_FIRMWARE(RWNX_AGC_FW_NAME);
-MODULE_FIRMWARE(RWNX_FCU_FW_NAME);
-MODULE_FIRMWARE(RWNX_LDPC_RAM_NAME);
-#endif
-MODULE_FIRMWARE(RWNX_MAC_FW_NAME);
-#ifndef CONFIG_RWNX_TL4
-MODULE_FIRMWARE(RWNX_MAC_FW_NAME2);
-#endif
-
-

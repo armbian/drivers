@@ -41,10 +41,8 @@
 #include <linux/compat.h>
 
 #include "aic_btusb.h"
+#include "../../aic8800-sdk-fw.h"
 
-#ifdef CONFIG_USE_FW_REQUEST
-#include <linux/firmware.h>
-#endif
 
 #define AICBT_RELEASE_NAME "202012_ANDROID"
 #define VERSION "2.1.0"
@@ -2839,17 +2837,6 @@ struct aicbsp_info_t aicbsp_info = {
     .cpmode   = AICBSP_CPMODE_DEFAULT,
 };
 
-#ifndef CONFIG_USE_FW_REQUEST
-#define FW_PATH_MAX 200
-
-char aic_fw_path[FW_PATH_MAX];
-#if (CONFIG_BLUEDROID == 0) || defined (CONFIG_PLATFORM_UBUNTU)
-static const char* aic_default_fw_path = "/lib/firmware/aic8800_fw/USB/aic8800DC";
-#else
-static const char* aic_default_fw_path = "/vendor/etc/firmware";
-#endif
-#endif //CONFIG_USE_FW_REQUEST
-
 #if 0
 static struct aicbt_info_t aicbt_info = {
     .btmode        = AICBT_BTMODE_DEFAULT,
@@ -3006,154 +2993,12 @@ out:
 
 static int aic_load_firmware(u8 ** fw_buf, const char *name, struct device *device)
 {
+	const char *dir = AIC8800_SDK_FW_DIR_USB "/aic8800DC";
 
-#ifdef CONFIG_USE_FW_REQUEST
-	const struct firmware *fw = NULL;
-	u32 *dst = NULL;
-	void *buffer=NULL;
-	int size = 0;
-	int ret = 0;
+	if (g_chipid == PRODUCT_ID_AIC8800D80N)
+		dir = AIC8800_SDK_FW_DIR_USB "/aic8800D80N";
 
-	printk("%s: request firmware = %s \n", __func__ ,name);
-
-
-	ret = request_firmware(&fw, name, NULL);
-
-	if (ret < 0) {
-		printk("Load %s fail\n", name);
-		release_firmware(fw);
-		return -1;
-	}
-
-	size = fw->size;
-	dst = (u32 *)fw->data;
-
-	if (size <= 0) {
-		printk("wrong size of firmware file\n");
-		release_firmware(fw);
-		return -1;
-	}
-
-
-	buffer = vmalloc(size);
-	memset(buffer, 0, size);
-	memcpy(buffer, dst, size);
-
-	*fw_buf = buffer;
-
-	release_firmware(fw);
-
-	return size;
-
-#else
-    u8 *buffer=NULL;
-    char *path=NULL;
-    struct file *fp=NULL;
-    int size = 0, len=0;
-    ssize_t rdlen=0;
-
-    /* get the firmware path */
-    path = __getname();
-    if (!path){
-            *fw_buf=NULL;
-            return -1;
-    }
-
-    if (strlen(aic_fw_path) > 0) {
-        printk("%s: use customer define fw_path\n", __func__);
-        len = snprintf(path, FW_PATH_MAX, "%s/%s", aic_fw_path, name);
-    } else {
-#if (CONFIG_BLUEDROID == 0) || defined (CONFIG_PLATFORM_UBUNTU)
-        if (g_chipid == PRODUCT_ID_AIC8800DC) {
-            len = snprintf(path, FW_PATH_MAX, "%s/%s/%s",aic_default_fw_path, "aic8800DC", name);
-        } else if (g_chipid == PRODUCT_ID_AIC8800D80N) {
-            len = snprintf(path, FW_PATH_MAX, "%s/%s/%s",aic_default_fw_path, "aic8800D80N", name);
-        } else {
-            printk("%s unknown chipid %d\n", __func__, g_chipid);
-        }
-#else
-        len = snprintf(path, FW_PATH_MAX, "%s/%s",aic_default_fw_path, name);
-#endif
-    }
-
-    if (len >= FW_PATH_MAX) {
-        printk("%s: %s file's path too long\n", __func__, name);
-        *fw_buf=NULL;
-        __putname(path);
-        return -1;
-    }
-
-    printk("%s :firmware path = %s  \n", __func__ ,path);
-
-
-    /* open the firmware file */
-    fp=filp_open(path, O_RDONLY, 0);
-    if(IS_ERR(fp) || (!fp)){
-            printk("%s: %s file failed to open\n", __func__, name);
-            if(IS_ERR(fp))
-        printk("is_Err\n");
-    if((!fp))
-        printk("null\n");
-    *fw_buf=NULL;
-            __putname(path);
-            fp=NULL;
-            return -1;
-    }
-
-    size = i_size_read(file_inode(fp));
-    if(size<=0){
-            printk("%s: %s file size invalid %d\n", __func__, name, size);
-            *fw_buf=NULL;
-            __putname(path);
-            filp_close(fp,NULL);
-            fp=NULL;
-            return -1;
-}
-
-    /* start to read from firmware file */
-    buffer = vmalloc(size);
-    memset(buffer, 0, size);
-    if(!buffer){
-            *fw_buf=NULL;
-            __putname(path);
-            filp_close(fp,NULL);
-            fp=NULL;
-            return -1;
-    }
-
-
-    #if LINUX_VERSION_CODE > KERNEL_VERSION(4, 13, 16)
-    rdlen = kernel_read(fp, buffer, size, &fp->f_pos);
-    #else
-    rdlen = kernel_read(fp, fp->f_pos, buffer, size);
-    #endif
-
-    if(size != rdlen){
-            printk("%s: %s file rdlen invalid %d %d\n", __func__, name, (int)rdlen, size);
-            *fw_buf=NULL;
-            __putname(path);
-            filp_close(fp,NULL);
-            fp=NULL;
-            vfree(buffer);
-            buffer=NULL;
-            return -1;
-    }
-    if(rdlen > 0){
-            fp->f_pos += rdlen;
-            //printk("f_pos=%d\n", (int)fp->f_pos);
-    }
-    *fw_buf = buffer;
-
-#if 0
-    MD5Init(&md5);
-    MD5Update(&md5, (unsigned char *)dst, size);
-    MD5Final(&md5, decrypt);
-
-    printk(MD5PINRT, MD5(decrypt));
-
-#endif
-    return size;
-#endif
+	return aic8800_sdk_load_fw((void **)fw_buf, dir, name, device);
 }
 
 static int aicbt_patch_table_free(struct aicbt_patch_table **head)
@@ -5509,13 +5354,23 @@ module_exit(btusb_exit);
 module_param(mp_drv_mode, int, 0644);
 MODULE_PARM_DESC(mp_drv_mode, "0: NORMAL; 1: MP MODE");
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
-MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
-#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
-MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
-#endif
-
 MODULE_AUTHOR("AicSemi Corporation");
 MODULE_DESCRIPTION("AicSemi Bluetooth USB driver version");
 MODULE_VERSION(VERSION);
 MODULE_LICENSE("GPL");
+
+MODULE_FIRMWARE("aic8800/USB/aic8800D80N/fmacfw_btusb_8800d80n_u02.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80N/fmacfw_cinit_8800d80n_u02.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80N/fw_patch_8800d80n_rf_u02.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80N/fw_patch_8800d80n_rf_u02_ext0.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80N/fw_patch_8800d80n_u02.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80N/fw_patch_8800d80n_u02_ext0.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80N/fw_patch_table_8800d80n_rf_u02.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80N/fw_patch_table_8800d80n_u02.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800DC/fw_adid_8800dc_u02.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800DC/fw_adid_8800dc_u02h.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800DC/fw_patch_8800dc_u02.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800DC/fw_patch_8800dc_u02_ext0.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800DC/fw_patch_8800dc_u02h.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800DC/fw_patch_table_8800dc_u02.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800DC/fw_patch_table_8800dc_u02h.bin");

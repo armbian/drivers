@@ -69,15 +69,37 @@ static void __exit aic_bluetooth_mod_exit(void)
 module_init(aic_bluetooth_mod_init);
 module_exit(aic_bluetooth_mod_exit);
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
-MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
-#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
-MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
-#endif
-
-MODULE_FIRMWARE(DRV_CONFIG_FW_NAME);
 MODULE_DESCRIPTION(DRV_DESCRIPTION);
 MODULE_VERSION(DRV_VERS_MOD);
 MODULE_AUTHOR(DRV_COPYRIGHT " " DRV_AUTHOR);
 MODULE_LICENSE("GPL");
 
+
+MODULE_FIRMWARE("aic8800/USB/aic8800/aic_userconfig.txt");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80/fmacfw_8800d80_h_u02.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80/fmacfw_8800d80_u02.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80/fw_adid_8800d80_u02.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80/fw_ble_scan_ad_filter.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80/fw_patch_8800d80_u02.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80/fw_patch_8800d80_u02_ext0.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80/fw_patch_table_8800d80_u02.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80/lmacfw_rf_8800d80_u02.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80X2/fmacfw_8800d80x2.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80X2/fw_adid_8800d80x2_u03.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80X2/fw_adid_8800d80x2_u05.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80X2/fw_patch_8800d80x2_u03.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80X2/fw_patch_8800d80x2_u05.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80X2/fw_patch_8800d80x2_u05_ext0.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80X2/fw_patch_8800d80x2_u05_ext1.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80X2/fw_patch_table_8800d80x2_u03.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80X2/fw_patch_table_8800d80x2_u05.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800D80X2/lmacfw_rf_8800d80x2.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800/fmacfw.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800/fmacfw_rf.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800/fw_adid.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800/fw_adid_u03.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800/fw_ble_scan.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800/fw_patch.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800/fw_patch_table.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800/fw_patch_table_u03.bin");
+MODULE_FIRMWARE("aic8800/USB/aic8800/fw_patch_u03.bin");

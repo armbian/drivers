@@ -16,6 +16,4 @@
 #define CONFIG_RESV_MEM_SUPPORT	1
 #define CONFIG_VRF_DCDC_MODE	1
 
-#define CONFIG_AIC_FW_PATH	"/lib/firmware/aic8800_fw/SDIO"
-
 #endif

@@ -33,7 +33,6 @@ aic8800_fdrv_sdio-y := \
 	ipc_host.o \
 	aic_vendor.o \
 	aic_priv_cmd.o \
-	md5.o \
 	regdb.o \
 	aicwf_tcp_ack.o \
 	aicwf_txrxif.o \

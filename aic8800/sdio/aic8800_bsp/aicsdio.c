@@ -17,6 +17,7 @@
 #include <linux/kthread.h>
 #include "aicsdio_txrxif.h"
 #include "aicsdio.h"
+#include "../../aic8800-sdk-fw.h"
 #include "aic_bsp_driver.h"
 #include <linux/version.h>
 #include <linux/delay.h>
@@ -59,7 +60,7 @@ static bool fdrv_no_reg_sdio = false;
 //#ifdef CONFIG_PLATFORM_UBUNTU
 //static const char* aic_default_fw_path = "/lib/firmware/aic8800_sdio";
 //#else
-static const char* aic_default_fw_path = CONFIG_AIC_FW_PATH;
+static const char* aic_default_fw_path = AIC8800_SDK_FW_DIR_SDIO;
 //#endif
 char aic_fw_path[FW_PATH_MAX];
 module_param_string(aic_fw_path, aic_fw_path, FW_PATH_MAX, 0660);
@@ -2098,7 +2099,7 @@ static const char* aicbsp_chip_fw_subdir(void)
 
 void get_fw_path(char* fw_path){
 	if (strlen(aic_fw_path) > 0) {
-		memcpy(fw_path, aic_fw_path, strlen(aic_fw_path));
+		snprintf(fw_path, FW_PATH_MAX, "%s", aic_fw_path);
 	}else{
 		snprintf(fw_path, FW_PATH_MAX, "%s%s", aic_default_fw_path, aicbsp_chip_fw_subdir());
 	}

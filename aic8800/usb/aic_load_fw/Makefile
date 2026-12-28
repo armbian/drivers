@@ -15,6 +15,5 @@ aic_load_fw_usb-y := \
 	aicbluetooth_cmds.o \
 	aic_compat_8800d80.o \
 	aic_compat_8800d80x2.o \
-	md5.o \
 	aicwf_rx_prealloc.o \
 	aicwf_txq_prealloc.o
