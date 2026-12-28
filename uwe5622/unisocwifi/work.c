@@ -101,12 +101,20 @@ static void sprdwl_do_work(struct work_struct *work)
 					 sprdwl_work->data);
 			break;
 		case SPRDWL_WORK_BA_MGMT:
-			ba_data = (struct sprdwl_ba_event_data *)sprdwl_work->data;
+			if (sprdwl_work->len < sizeof(struct sprdwl_cmd_ba))
+				break;
 			sprdwl_send_ba_mgmt(priv, vif->ctx_id,
-					    &ba_data->addba_rsp,
-					    sizeof(ba_data->addba_rsp));
-			sprdwl_active_ba_node(ba_data->ba_entry, ba_data->sta_lut_index,
-					      ba_data->addba_rsp.tid);
+					    sprdwl_work->data,
+					    sizeof(struct sprdwl_cmd_ba));
+			if (sprdwl_work->len >= sizeof(*ba_data)) {
+				ba_data = (struct sprdwl_ba_event_data *)sprdwl_work->data;
+				if (ba_data->addba_rsp.type == SPRDWL_ADDBA_RSP_CMD &&
+				    ba_data->addba_rsp.success &&
+				    ba_data->ba_entry)
+					sprdwl_active_ba_node(ba_data->ba_entry,
+							      ba_data->sta_lut_index,
+							      ba_data->addba_rsp.tid);
+			}
 			break;
 		case SPRDWL_WORK_ADDBA:
 			sprdwl_tx_send_addba(vif, sprdwl_work->data,

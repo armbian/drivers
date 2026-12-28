@@ -499,6 +499,12 @@ static struct rx_ba_node
 {
 	struct rx_ba_node *ba_node = NULL;
 
+	if (!ba_entry) {
+		wl_err("%s: ba_entry is NULL sta_lut_index: %d, tid: %d\n",
+		       __func__, sta_lut_index, tid);
+		return NULL;
+	}
+
 	if (tid < NUM_TIDS) {
 		if (is_same_ba(ba_entry->current_ba_node, sta_lut_index, tid)) {
 			ba_node = ba_entry->current_ba_node;
