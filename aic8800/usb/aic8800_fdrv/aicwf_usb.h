@@ -44,6 +44,25 @@
 #define USB_PRODUCT_ID_AIC8800D40WN     0x8d4a
 #define USB_PRODUCT_ID_AIC8800DWN       0x8870
 #define USB_PRODUCT_ID_AIC8800DLN       0x8871
+
+/* AIC8800FC, and adapters with their maker's IDs (all AIC8800DC/DW inside) */
+#define USB_PRODUCT_ID_AIC8800FC_U2     0x88de /* with USB_VENDOR_ID_AIC_V2 */
+#define USB_PRODUCT_ID_AIC8800FC        0x88df
+#define USB_PRODUCT_ID_AIC8800FC_CUS2   0x88e0
+#define USB_PRODUCT_ID_AIC8800FC_CUS3   0x88e1
+#define USB_PRODUCT_ID_AIC8800FC_CUS4   0x88e2
+#define USB_PRODUCT_ID_AIC8800FC_CUS5   0x88e3
+#define USB_PRODUCT_ID_AIC8800FC_CUS6   0x88e5
+#define USB_VENDOR_ID_TP                0x2357
+#define USB_PRODUCT_ID_TP               0x0147
+#define USB_VENDOR_ID_TP2               0x3625
+#define USB_PRODUCT_ID_TP2              0x0110
+#define USB_VENDOR_ID_TENDA             0x2604
+#define USB_PRODUCT_ID_TENDA            0x0013
+#define USB_PRODUCT_ID_TENDA_U2         0x0014
+#define USB_VENDOR_ID_MERCUSYS          0x2c4e
+#define USB_PRODUCT_ID_MERCUSYS         0x0114
+#define USB_PRODUCT_ID_MERCUSYS2        0x0126
 #endif
 
 enum AICWF_IC{

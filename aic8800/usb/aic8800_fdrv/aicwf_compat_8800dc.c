@@ -43,6 +43,10 @@
 #define RWNX_MAC_RF_PATCH_NAME_8800DC RWNX_MAC_RF_PATCH_BASE_NAME_8800DC".bin"
 #define FW_USERCONFIG_NAME_8800DC         "aic_userconfig_8800dc.txt"
 #define FW_USERCONFIG_NAME_8800DW         "aic_userconfig_8800dw.txt"
+#define FW_USERCONFIG_NAME_8800DC_2357    "aic_userconfig_8800dc_2357.txt"
+#define FW_USERCONFIG_NAME_8800DC_2C4E    "aic_userconfig_8800dc_2c4e.txt"
+#define FW_USERCONFIG_NAME_8800DC_3625    "aic_userconfig_8800dc_3625.txt"
+#define FW_USERCONFIG_NAME_8800DC_2604    "aic_userconfig_8800dc_2604.txt"
 #define FW_POWERLIMIT_NAME_8800DC         "aic_powerlimit_8800dc.txt"
 #define FW_POWERLIMIT_NAME_8800DW         "aic_powerlimit_8800dw.txt"
 
@@ -3648,10 +3652,27 @@ int aicwf_loft_result_apply_8800dc(struct rwnx_hw *rwnx_hw, rf_misc_ram_lite_t *
 }
 #endif
 
+/* Some adapters have a TX power file of their own */
+static char *rwnx_userconfig_name(struct rwnx_hw *rwnx_hw, char *name)
+{
+    switch (le16_to_cpu(rwnx_hw->usbdev->udev->descriptor.idVendor) << 16 |
+            le16_to_cpu(rwnx_hw->usbdev->udev->descriptor.idProduct)) {
+    case USB_VENDOR_ID_TP << 16 | USB_PRODUCT_ID_TP:
+        return FW_USERCONFIG_NAME_8800DC_2357;
+    case USB_VENDOR_ID_MERCUSYS << 16 | USB_PRODUCT_ID_MERCUSYS:
+        return FW_USERCONFIG_NAME_8800DC_2C4E;
+    case USB_VENDOR_ID_TP2 << 16 | USB_PRODUCT_ID_TP2:
+        return FW_USERCONFIG_NAME_8800DC_3625;
+    case USB_VENDOR_ID_TENDA << 16 | USB_PRODUCT_ID_TENDA:
+        return FW_USERCONFIG_NAME_8800DC_2604;
+    }
+    return name;
+}
+
 int	rwnx_plat_userconfig_load_8800dc(struct rwnx_hw *rwnx_hw){
     int size;
     u32 *dst=NULL;
-    char *filename = FW_USERCONFIG_NAME_8800DC;
+    char *filename = rwnx_userconfig_name(rwnx_hw, FW_USERCONFIG_NAME_8800DC);
 
     AICWFDBG(LOGINFO, "userconfig file path:%s \r\n", filename);
 
@@ -3678,7 +3699,7 @@ int	rwnx_plat_userconfig_load_8800dc(struct rwnx_hw *rwnx_hw){
 int	rwnx_plat_userconfig_load_8800dw(struct rwnx_hw *rwnx_hw){
     int size;
     u32 *dst=NULL;
-    char *filename = FW_USERCONFIG_NAME_8800DW;
+    char *filename = rwnx_userconfig_name(rwnx_hw, FW_USERCONFIG_NAME_8800DW);
 
     AICWFDBG(LOGINFO, "userconfig file path:%s \r\n", filename);
 
