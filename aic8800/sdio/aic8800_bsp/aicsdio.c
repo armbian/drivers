@@ -131,7 +131,7 @@ static void aicbsp_dummy_remove(struct sdio_func *func)
 static struct sdio_driver aicbsp_dummy_sdmmc_driver = {
 	.probe		= aicbsp_dummy_probe,
 	.remove		= aicbsp_dummy_remove,
-	.name		= "aicbsp_dummy_sdmmc",
+	.name		= "aic8800_sdk_bsp_dummy",
 	.id_table	= aicbsp_sdmmc_ids,
 };
 

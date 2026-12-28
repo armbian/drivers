@@ -16,7 +16,7 @@
 #include <linux/semaphore.h>
 #include "rwnx_cmds.h"
 #include "aicwf_rx_prealloc.h"
-#define AICWF_SDIO_NAME                 "aicwf_sdio"
+#define AICWF_SDIO_NAME                 "aic8800_sdk_sdio"
 #define SDIOWIFI_FUNC_BLOCKSIZE         512
 
 #define SDIOWIFI_BYTEMODE_LEN_REG           0x02

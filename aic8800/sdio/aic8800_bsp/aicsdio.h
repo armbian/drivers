@@ -17,7 +17,7 @@
 #include <linux/vmalloc.h>
 #include "aic_bsp_driver.h"
 
-#define AICBSP_SDIO_NAME                "aicbsp_sdio"
+#define AICBSP_SDIO_NAME                "aic8800_sdk_bsp"
 #define SDIOWIFI_FUNC_BLOCKSIZE         512
 
 #define SDIO_VENDOR_ID_AIC              0x8800

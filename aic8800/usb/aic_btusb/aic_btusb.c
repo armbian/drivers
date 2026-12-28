@@ -5451,7 +5451,7 @@ failed:
 #endif
 
 static struct usb_driver btusb_driver = {
-    .name        = "aic_btusb",
+    .name        = "aic8800_sdk_btusb",
     .probe        = btusb_probe,
     .disconnect    = btusb_disconnect,
 #ifdef CONFIG_PM
