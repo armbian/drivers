@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-2.0
+#
+# AIC8800 vendor SDK drivers (SDIO and USB).
+#
+# In-tree build: copy Kconfig, Makefile, aic8800-sdk-fw.h, sdio/ and usb/ to
+# drivers/net/wireless/aic8800_sdk/, source this file from
+# drivers/net/wireless/Kconfig and add
+#   obj-y += aic8800_sdk/
+# to drivers/net/wireless/Makefile.
+#
+# The names carry "SDK" to stay out of the way of the drivers proposed upstream
+# (WLAN_VENDOR_AIC, AIC8800_WLAN_SUPPORT, BT_AIC):
+# https://lore.kernel.org/r/cover.1797474519.git.yanli.yang@bedmex.com
+# https://lore.kernel.org/r/cover.1790235697.git.yanli.yang@bedmex.com
+
+config AIC8800_SDK_SDIO
+	tristate "AICSemi AIC8800 SDIO WiFi (vendor SDK)"
+	depends on m
+	depends on MMC && CFG80211 && INET
+	depends on RFKILL || !RFKILL
+	# These drive the same SDIO IDs. Not "!FOO": that is m, not n, if FOO=m.
+	depends on AIC8800_WLAN_SUPPORT!=m && AIC8800_WLAN_SUPPORT!=y
+	depends on BT_AIC!=m && BT_AIC!=y
+	help
+	  WiFi driver for the SDIO variants of AIC8800, AIC8800DC/DW,
+	  AIC8800D80, AIC8800D80N and AIC8800D80X2.
+
+	  Builds aic8800_bsp_sdio, aic8800_fdrv_sdio and aic8800_btlpm_sdio.
+	  Bluetooth is on a UART and needs hciattach (BT_HCIUART).
+
+	  Firmware: aic8800/SDIO/<chip>/ in the firmware directory.
+
+config AIC8800_SDK_SDIO_PREALLOC_RX
+	bool "Allocate the RX buffers at load time"
+	depends on AIC8800_SDK_SDIO
+	default y
+	help
+	  Turn this off on boards with little RAM.
+
+config AIC8800_SDK_USB
+	tristate "AICSemi AIC8800 USB WiFi (vendor SDK)"
+	depends on m
+	depends on USB && CFG80211 && INET
+	help
+	  WiFi driver for the USB variants of AIC8800, AIC8800DC/DW,
+	  AIC8800D80, AIC8800D80N, AIC8800D80X2 and AIC8800DLN.
+
+	  Builds aic_load_fw_usb and aic8800_fdrv_usb.
+
+	  Firmware: aic8800/USB/<chip>/ in the firmware directory.
+
+config AIC8800_SDK_BTUSB
+	tristate "AICSemi AIC8800 USB Bluetooth (vendor SDK)"
+	depends on m
+	depends on USB && BT
+	help
+	  Bluetooth driver for the USB variants of AIC8800.
+
+	  Builds aic_btusb_usb.

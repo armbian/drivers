@@ -15,6 +15,7 @@ declare -A modules=(
 	[rtl8852bs]="8852bs"
 	[uwe5622]="uwe5622_bsp_sdio sprdbt_tty sprdwl_ng"
 	[swt6621s]="skw_sdio_lite swt6621s_wifi skwbt"
+	[aic8800]="aic8800_bsp_sdio aic8800_fdrv_sdio aic8800_btlpm_sdio aic_load_fw_usb aic8800_fdrv_usb aic_btusb_usb"
 )
 
 [[ -r "${log}" ]] || {
