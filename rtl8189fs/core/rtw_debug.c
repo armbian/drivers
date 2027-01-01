@@ -18,6 +18,11 @@
 #include <hal_data.h>
 #include <linux/string.h>
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0))
+/* only /proc write handlers use it in this file */
+#define copy_from_user rtw_proc_copy_from_buf
+#endif
+
 #ifdef CONFIG_RTW_DEBUG
 const char *rtw_log_level_str[] = {
 	"_DRV_NONE_ = 0",
@@ -5809,7 +5814,7 @@ ssize_t proc_set_tx_sa_query(struct file *file, const char __user *buffer, size_
 	struct sta_info *psta;
 	_list	*plist, *phead;
 	_irqL	 irqL;
-	char tmp[16];
+	char tmp[16] = {0};
 	u8	mac_addr[NUM_STA][ETH_ALEN];
 	u32 key_type;
 	u8 index;
@@ -5819,7 +5824,7 @@ ssize_t proc_set_tx_sa_query(struct file *file, const char __user *buffer, size_
 		return -EFAULT;
 	}
 
-	if (buffer && !copy_from_user(tmp, buffer, sizeof(tmp))) {
+	if (buffer && !copy_from_user(tmp, buffer, count)) {
 
 		int num = sscanf(tmp, "%x", &key_type);
 
@@ -5888,7 +5893,7 @@ ssize_t proc_set_tx_deauth(struct file *file, const char __user *buffer, size_t 
 	struct sta_info *psta;
 	_list	*plist, *phead;
 	_irqL	 irqL;
-	char tmp[16];
+	char tmp[16] = {0};
 	u8	mac_addr[NUM_STA][ETH_ALEN];
 	u8 bc_addr[ETH_ALEN] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 	u32 key_type;
@@ -5900,7 +5905,7 @@ ssize_t proc_set_tx_deauth(struct file *file, const char __user *buffer, size_t 
 		return -EFAULT;
 	}
 
-	if (buffer && !copy_from_user(tmp, buffer, sizeof(tmp))) {
+	if (buffer && !copy_from_user(tmp, buffer, count)) {
 
 		int num = sscanf(tmp, "%x", &key_type);
 
@@ -5992,7 +5997,7 @@ ssize_t proc_set_tx_auth(struct file *file, const char __user *buffer, size_t co
 	struct sta_info *psta;
 	_list	*plist, *phead;
 	_irqL	 irqL;
-	char tmp[16];
+	char tmp[16] = {0};
 	u8	mac_addr[NUM_STA][ETH_ALEN];
 	u8 bc_addr[ETH_ALEN] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 	u32 tx_auth;
@@ -6004,7 +6009,7 @@ ssize_t proc_set_tx_auth(struct file *file, const char __user *buffer, size_t co
 		return -EFAULT;
 	}
 
-	if (buffer && !copy_from_user(tmp, buffer, sizeof(tmp))) {
+	if (buffer && !copy_from_user(tmp, buffer, count)) {
 
 		int num = sscanf(tmp, "%x", &tx_auth);
 
