@@ -19,6 +19,11 @@
 #include <rtw_btc.h>
 #include "_hal_rate.h"
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0))
+/* only /proc write handlers use it in this file */
+#define copy_from_user rtw_proc_copy_from_buf
+#endif
+
 #ifdef CONFIG_PROC_DEBUG
 
 static struct proc_dir_entry *rtw_proc = NULL;
@@ -294,6 +299,102 @@ const struct rtw_proc_hdl drv_proc_hdls[] = {
 
 const int drv_proc_hdls_num = sizeof(drv_proc_hdls) / sizeof(struct rtw_proc_hdl);
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0))
+/*
+ * procfs owns the seq_file and the copies from and to userspace.
+ * The data of an entry is its rtw_proc_hdl, so all tables share these.
+ */
+#define RTW_PROC_ENTRY_DATA(_hdls, _i) ((void *)&(_hdls)[_i])
+
+static const struct rtw_proc_hdl *rtw_proc_file_hdl(const struct file *file)
+{
+	return pde_data(file_inode(file));
+}
+
+static int rtw_proc_open(struct inode *inode, struct file *file)
+{
+	struct seq_file *m = file->private_data;
+	const struct rtw_proc_hdl *hdl = rtw_proc_file_hdl(file);
+
+	/* the net_device, NULL for the entries of the driver */
+	m->private = proc_get_parent_data(inode);
+
+	/* as single_open_size(): some handlers can't print their data twice */
+	if (hdl->type == RTW_PROC_HDL_TYPE_SZSEQ)
+		return seq_preallocate(m, hdl->u.sz.size);
+
+	return 0;
+}
+
+static void *rtw_proc_seq_start(struct seq_file *m, loff_t *pos)
+{
+	return rtw_proc_file_hdl(m->file)->u.seq_op->start(m, pos);
+}
+
+static void *rtw_proc_seq_next(struct seq_file *m, void *v, loff_t *pos)
+{
+	return rtw_proc_file_hdl(m->file)->u.seq_op->next(m, v, pos);
+}
+
+static void rtw_proc_seq_stop(struct seq_file *m, void *v)
+{
+	rtw_proc_file_hdl(m->file)->u.seq_op->stop(m, v);
+}
+
+static int rtw_proc_seq_show(struct seq_file *m, void *v)
+{
+	return rtw_proc_file_hdl(m->file)->u.seq_op->show(m, v);
+}
+
+static const struct seq_operations rtw_proc_seq_ops = {
+	.start = rtw_proc_seq_start,
+	.next = rtw_proc_seq_next,
+	.stop = rtw_proc_seq_stop,
+	.show = rtw_proc_seq_show,
+};
+
+static int rtw_proc_show(struct seq_file *m, void *v)
+{
+	const struct rtw_proc_hdl *hdl = rtw_proc_file_hdl(m->file);
+	int (*show)(struct seq_file *, void *) =
+		hdl->type == RTW_PROC_HDL_TYPE_SZSEQ ? hdl->u.sz.show : hdl->u.show;
+
+	return show ? show(m, v) : proc_get_dummy(m, v);
+}
+
+static ssize_t rtw_proc_write(struct file *file, char *buffer, size_t count, loff_t *pos)
+{
+	const struct rtw_proc_hdl *hdl = rtw_proc_file_hdl(file);
+
+	if (hdl->write)
+		return hdl->write(file, (__force const char __user *)buffer, count, pos,
+				  ((struct seq_file *)file->private_data)->private);
+
+	return -EROFS;
+}
+
+static const struct proc_ops rtw_proc_seq_fops = {
+	.proc_open = rtw_proc_open,
+	.proc_seq_ops = &rtw_proc_seq_ops,
+	.proc_write_buf = rtw_proc_write,
+};
+
+static const struct proc_ops rtw_proc_sseq_fops = {
+	.proc_open = rtw_proc_open,
+	.proc_show = rtw_proc_show,
+	.proc_write_buf = rtw_proc_write,
+};
+
+#define rtw_drv_proc_seq_fops rtw_proc_seq_fops
+#define rtw_drv_proc_sseq_fops rtw_proc_sseq_fops
+#define rtw_adapter_proc_seq_fops rtw_proc_seq_fops
+#define rtw_adapter_proc_sseq_fops rtw_proc_sseq_fops
+#define rtw_odm_proc_seq_fops rtw_proc_seq_fops
+#define rtw_odm_proc_sseq_fops rtw_proc_sseq_fops
+
+#else /* Linux < 7.5 */
+#define RTW_PROC_ENTRY_DATA(_hdls, _i) ((void *)(_i))
+
 static int rtw_drv_proc_open(struct inode *inode, struct file *file)
 {
 	/* struct net_device *dev = proc_get_parent_data(inode); */
@@ -369,6 +470,7 @@ static const struct rtw_proc_ops rtw_drv_proc_sseq_fops = {
 	.write = rtw_drv_proc_write,
 #endif
 };
+#endif /* Linux < 7.5 */
 
 int rtw_drv_proc_init(void)
 {
@@ -390,10 +492,10 @@ int rtw_drv_proc_init(void)
 
 	for (i = 0; i < drv_proc_hdls_num; i++) {
 		if (drv_proc_hdls[i].type == RTW_PROC_HDL_TYPE_SEQ)
-			entry = rtw_proc_create_entry(drv_proc_hdls[i].name, rtw_proc, &rtw_drv_proc_seq_fops, (void *)i);
+			entry = rtw_proc_create_entry(drv_proc_hdls[i].name, rtw_proc, &rtw_drv_proc_seq_fops, RTW_PROC_ENTRY_DATA(drv_proc_hdls, i));
 		else if (drv_proc_hdls[i].type == RTW_PROC_HDL_TYPE_SSEQ ||
 			drv_proc_hdls[i].type == RTW_PROC_HDL_TYPE_SZSEQ)
-			entry = rtw_proc_create_entry(drv_proc_hdls[i].name, rtw_proc, &rtw_drv_proc_sseq_fops, (void *)i);
+			entry = rtw_proc_create_entry(drv_proc_hdls[i].name, rtw_proc, &rtw_drv_proc_sseq_fops, RTW_PROC_ENTRY_DATA(drv_proc_hdls, i));
 		else
 			entry = NULL;
 
@@ -5242,6 +5344,7 @@ const struct rtw_proc_hdl adapter_proc_hdls[] = {
 
 const int adapter_proc_hdls_num = sizeof(adapter_proc_hdls) / sizeof(struct rtw_proc_hdl);
 
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(7, 5, 0))
 static int rtw_adapter_proc_open(struct inode *inode, struct file *file)
 {
 	ssize_t index = (ssize_t)PDE_DATA(inode);
@@ -5317,6 +5420,7 @@ static const struct rtw_proc_ops rtw_adapter_proc_sseq_fops = {
 	.write = rtw_adapter_proc_write,
 #endif
 };
+#endif /* Linux < 7.5 */
 
 int proc_get_phy_adaptivity(struct seq_file *m, void *v)
 {
@@ -5472,6 +5576,7 @@ const struct rtw_proc_hdl odm_proc_hdls[] = {
 
 const int odm_proc_hdls_num = sizeof(odm_proc_hdls) / sizeof(struct rtw_proc_hdl);
 
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(7, 5, 0))
 static int rtw_odm_proc_open(struct inode *inode, struct file *file)
 {
 	ssize_t index = (ssize_t)PDE_DATA(inode);
@@ -5547,6 +5652,7 @@ static const struct rtw_proc_ops rtw_odm_proc_sseq_fops = {
 	.write = rtw_odm_proc_write,
 #endif
 };
+#endif /* Linux < 7.5 */
 
 static struct proc_dir_entry *rtw_odm_proc_init(struct net_device *dev)
 {
@@ -5575,10 +5681,10 @@ static struct proc_dir_entry *rtw_odm_proc_init(struct net_device *dev)
 
 	for (i = 0; i < odm_proc_hdls_num; i++) {
 		if (odm_proc_hdls[i].type == RTW_PROC_HDL_TYPE_SEQ)
-			entry = rtw_proc_create_entry(odm_proc_hdls[i].name, dir_odm, &rtw_odm_proc_seq_fops, (void *)i);
+			entry = rtw_proc_create_entry(odm_proc_hdls[i].name, dir_odm, &rtw_odm_proc_seq_fops, RTW_PROC_ENTRY_DATA(odm_proc_hdls, i));
 		else if (odm_proc_hdls[i].type == RTW_PROC_HDL_TYPE_SSEQ ||
 			 odm_proc_hdls[i].type == RTW_PROC_HDL_TYPE_SZSEQ)
-			entry = rtw_proc_create_entry(odm_proc_hdls[i].name, dir_odm, &rtw_odm_proc_sseq_fops, (void *)i);
+			entry = rtw_proc_create_entry(odm_proc_hdls[i].name, dir_odm, &rtw_odm_proc_sseq_fops, RTW_PROC_ENTRY_DATA(odm_proc_hdls, i));
 		else
 			entry = NULL;
 
@@ -5645,10 +5751,10 @@ struct proc_dir_entry *rtw_adapter_proc_init(struct net_device *dev)
 
 	for (i = 0; i < adapter_proc_hdls_num; i++) {
 		if (adapter_proc_hdls[i].type == RTW_PROC_HDL_TYPE_SEQ)
-			entry = rtw_proc_create_entry(adapter_proc_hdls[i].name, dir_dev, &rtw_adapter_proc_seq_fops, (void *)i);
+			entry = rtw_proc_create_entry(adapter_proc_hdls[i].name, dir_dev, &rtw_adapter_proc_seq_fops, RTW_PROC_ENTRY_DATA(adapter_proc_hdls, i));
 		else if (adapter_proc_hdls[i].type == RTW_PROC_HDL_TYPE_SSEQ ||
 			 adapter_proc_hdls[i].type == RTW_PROC_HDL_TYPE_SZSEQ)
-			entry = rtw_proc_create_entry(adapter_proc_hdls[i].name, dir_dev, &rtw_adapter_proc_sseq_fops, (void *)i);
+			entry = rtw_proc_create_entry(adapter_proc_hdls[i].name, dir_dev, &rtw_adapter_proc_sseq_fops, RTW_PROC_ENTRY_DATA(adapter_proc_hdls, i));
 		else
 			entry = NULL;
 
