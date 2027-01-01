@@ -3228,12 +3228,14 @@ static int aicbt_patch_trap_data_load(firmware_info *fw_info, struct aicbt_patch
     patch_info.addr_patch = FW_RAM_PATCH_BASE_ADDR;//set default patch base addr
     aicbt_patch_info_unpack(&patch_info, head);
 
-    if(download_data(fw_info, patch_info.addr_patch, aicbt_fw->bt_patch)){
+    ret_val = download_data(fw_info, patch_info.addr_patch, aicbt_fw->bt_patch);
+    if(ret_val){
         printk("aic load patch fail %d\n", ret_val);
         return -1;
     }
     
-	if (aicbt_ext_patch_data_load(fw_info, &patch_info)){
+    ret_val = aicbt_ext_patch_data_load(fw_info, &patch_info);
+	if (ret_val){
         printk("aic load ext patch fail %d\n", ret_val);
 		return -1;
     }
