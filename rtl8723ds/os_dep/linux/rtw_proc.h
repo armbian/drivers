@@ -26,6 +26,18 @@
 #define RTW_PROC_HDL_TYPE_SEQ	0
 #define RTW_PROC_HDL_TYPE_SSEQ	1
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0))
+/*
+ * procfs copies what is written into a kernel buffer, and the write handlers
+ * get that buffer. Files with write handlers map copy_from_user() to this.
+ */
+static inline unsigned long rtw_proc_copy_from_buf(void *to, const void __user *from, unsigned long n)
+{
+	memcpy(to, (__force const void *)from, n);
+	return 0;
+}
+#endif
+
 struct rtw_proc_hdl {
 	char *name;
 	u8 type;
