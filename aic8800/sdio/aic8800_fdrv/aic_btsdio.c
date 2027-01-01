@@ -1205,7 +1205,7 @@ static struct file_operations bt_chrdev_ops  = {
 #endif
 };
 
-int btchr_init()
+int btchr_init(void)
 {
     int res = 0;
     struct device *dev;
