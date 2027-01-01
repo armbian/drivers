@@ -13,6 +13,7 @@
 #include <linux/slab.h>
 #include <linux/seq_file.h>
 #include "skw_usb_log.h"
+#include "skw_proc.h"
 #include "skw_usb.h"
 #include "skw_usb_debugfs.h"
 
@@ -79,7 +80,7 @@ static int skw_usb_log_show(struct seq_file *seq, void *data)
 	return 0;
 }
 
-static int skw_usb_log_open(struct inode *inode, struct file *file)
+static int __maybe_unused skw_usb_log_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, &skw_usb_log_show, inode->i_private);
 }
@@ -120,7 +121,7 @@ static int skw_usb_log_control(const char *cmd, bool enable)
 	return 0;
 }
 
-static ssize_t skw_usb_log_write(struct file *fp, const char __user *buffer,
+static ssize_t skw_usb_log_write(struct file *fp, skw_proc_buf_t buffer,
 				size_t len, loff_t *offset)
 {
 	int i, idx;
@@ -130,7 +131,7 @@ static ssize_t skw_usb_log_write(struct file *fp, const char __user *buffer,
 	for (idx = 0, i = 0; i < len; i++) {
 		char c;
 
-		if (get_user(c, buffer))
+		if (skw_proc_get_char(&c, buffer))
 			return -EFAULT;
 
 		switch (c) {
@@ -168,7 +169,12 @@ static ssize_t skw_usb_log_write(struct file *fp, const char __user *buffer,
 	return len;
 }
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0)
+static const struct proc_ops skw_usb_log_proc_fops = {
+	.proc_show = skw_usb_log_show,
+	.proc_write_buf = skw_usb_log_write,
+};
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
 static const struct proc_ops skw_usb_log_proc_fops = {
 	.proc_open = skw_usb_log_open,
 	.proc_read = seq_read,
@@ -191,13 +197,17 @@ static int skw_version_show(struct seq_file *seq, void *data)
 	return 0;
 }
 
-static int skw_version_open(struct inode *inode, struct file *file)
+static int __maybe_unused skw_version_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, &skw_version_show, inode->i_private);
 }
 
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0)
+static const struct proc_ops skw_version_proc_fops = {
+	.proc_show = skw_version_show,
+};
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
 static const struct proc_ops skw_version_proc_fops = {
 	.proc_open = skw_version_open,
 	.proc_read = seq_read,
@@ -222,12 +232,16 @@ static int skw_port_statistic_show(struct seq_file *seq, void *data)
 	return 0;
 }
 
-static int skw_port_statistic_open(struct inode *inode, struct file *file)
+static int __maybe_unused skw_port_statistic_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, &skw_port_statistic_show, inode->i_private);
 }
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0)
+static const struct proc_ops skw_port_statistic_proc_fops = {
+	.proc_show = skw_port_statistic_show,
+};
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
 static const struct proc_ops skw_port_statistic_proc_fops = {
 	.proc_open = skw_port_statistic_open,
 	.proc_read = seq_read,
@@ -252,20 +266,20 @@ static int skw_bluetooth_antenna_show(struct seq_file *seq, void *data)
 		seq_printf(seq, result);
 	return 0;
 }
-static int skw_bluetooth_antenna_open(struct inode *inode, struct file *file)
+static int __maybe_unused skw_bluetooth_antenna_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, &skw_bluetooth_antenna_show, inode->i_private);
 }
 
 
-static ssize_t skw_bluetooth_antenna_write(struct file *fp, const char __user *buffer,
+static ssize_t skw_bluetooth_antenna_write(struct file *fp, skw_proc_buf_t buffer,
                                 size_t len, loff_t *offset)
 {
 	char cmd[32]={0};
 
 	if (len >= sizeof(cmd))
 			return -EINVAL;
-	if (copy_from_user(cmd, buffer, len))
+	if (skw_proc_copy(cmd, buffer, len))
 		return -EFAULT;
 	if (!strncmp("switch", cmd, 6)) {
 		memset(cmd, 0, sizeof(cmd));
@@ -275,7 +289,12 @@ static ssize_t skw_bluetooth_antenna_write(struct file *fp, const char __user *b
 	return len;
 }
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0)
+static const struct proc_ops skw_bluetooth_antenna_proc_fops = {
+	.proc_show = skw_bluetooth_antenna_show,
+	.proc_write_buf = skw_bluetooth_antenna_write,
+};
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
 static const struct proc_ops skw_bluetooth_antenna_proc_fops = {
 	.proc_open = skw_bluetooth_antenna_open,
 	.proc_read = seq_read,
@@ -302,20 +321,20 @@ static int skw_USB_speed_show(struct seq_file *seq, void *data)
 		seq_printf(seq, result);
 	return 0;
 }
-static int skw_USB_speed_open(struct inode *inode, struct file *file)
+static int __maybe_unused skw_USB_speed_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, &skw_USB_speed_show, inode->i_private);
 }
 
 
-static ssize_t skw_USB_speed_write(struct file *fp, const char __user *buffer,
+static ssize_t skw_USB_speed_write(struct file *fp, skw_proc_buf_t buffer,
                                 size_t len, loff_t *offset)
 {
 	char cmd[32]={0};
 
 	if (len >= sizeof(cmd))
 		return -EINVAL;
-	if (copy_from_user(cmd, buffer, len))
+	if (skw_proc_copy(cmd, buffer, len))
 		return -EFAULT;
 	if (!strncmp("HIGH", cmd, 4)) {
 		memset(cmd, 0, sizeof(cmd));
@@ -325,7 +344,12 @@ static ssize_t skw_USB_speed_write(struct file *fp, const char __user *buffer,
 	return len;
 }
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0)
+static const struct proc_ops skw_USB_speed_proc_fops = {
+	.proc_show = skw_USB_speed_show,
+	.proc_write_buf = skw_USB_speed_write,
+};
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
 static const struct proc_ops skw_USB_speed_proc_fops = {
 	.proc_open = skw_USB_speed_open,
 	.proc_read = seq_read,
@@ -351,19 +375,19 @@ static int skwusb_recovery_debug_show(struct seq_file *seq, void *data)
 
     return 0;
 }
-static int skwusb_recovery_debug_open(struct inode *inode, struct file *file)
+static int __maybe_unused skwusb_recovery_debug_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, &skwusb_recovery_debug_show, inode->i_private);
 }
 
-static ssize_t skwusb_recovery_debug_write(struct file *fp, const char __user *buffer,
+static ssize_t skwusb_recovery_debug_write(struct file *fp, skw_proc_buf_t buffer,
                 size_t len, loff_t *offset)
 {
     char cmd[16]={0};
 
     if (len >= sizeof(cmd))
         return -EINVAL;
-    if (copy_from_user(cmd, buffer, len))
+    if (skw_proc_copy(cmd, buffer, len))
         return -EFAULT;
     if (!strncmp("disable", cmd, 7))
         skw_usb_recovery_debug(1);
@@ -373,7 +397,12 @@ static ssize_t skwusb_recovery_debug_write(struct file *fp, const char __user *b
     return len;
 }
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0)
+static const struct proc_ops skwusb_recovery_debug_proc_fops = {
+	.proc_show = skwusb_recovery_debug_show,
+	.proc_write_buf = skwusb_recovery_debug_write,
+};
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
 static const struct proc_ops skwusb_recovery_debug_proc_fops = {
     .proc_open = skwusb_recovery_debug_open,
     .proc_read = seq_read,
@@ -390,20 +419,20 @@ static const struct file_operations skwusb_recovery_debug_proc_fops = {
 };
 #endif
 
-static int skw_bluetooth_UART1_open(struct inode *inode, struct file *file)
+static int __maybe_unused skw_bluetooth_UART1_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, NULL, inode->i_private);
 }
 
 
-static ssize_t skw_bluetooth_UART1_write(struct file *fp, const char __user *buffer,
+static ssize_t skw_bluetooth_UART1_write(struct file *fp, skw_proc_buf_t buffer,
 				size_t len, loff_t *offset)
 {
 	char cmd[32]={0};
 
 	if (len >= sizeof(cmd))
 		return -EINVAL;
-	if (copy_from_user(cmd, buffer, len))
+	if (skw_proc_copy(cmd, buffer, len))
 		return -EFAULT;
 	if (!strncmp("enable", cmd, 6)) {
 		memset(cmd, 0, sizeof(cmd));
@@ -413,7 +442,11 @@ static ssize_t skw_bluetooth_UART1_write(struct file *fp, const char __user *buf
 	return len;
 }
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0)
+static const struct proc_ops skw_bluetooth_UART1_proc_fops = {
+	.proc_write_buf = skw_bluetooth_UART1_write,
+};
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
 static const struct proc_ops skw_bluetooth_UART1_proc_fops = {
 	.proc_open = skw_bluetooth_UART1_open,
 	.proc_release = single_release,

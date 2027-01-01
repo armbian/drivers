@@ -212,7 +212,7 @@ static int skw_core_show(struct seq_file *seq, void *data)
 	return 0;
 }
 
-static int skw_core_open(struct inode *inode, struct file *file)
+static int __maybe_unused skw_core_open(struct inode *inode, struct file *file)
 {
 	// return single_open(file, skw_core_show, inode->i_private);
 	return single_open(file, skw_core_show, skw_pde_data(inode));
@@ -742,12 +742,19 @@ static int skw_debug_info_show(struct seq_file *seq, void *data)
 	return 0;
 }
 
-static int skw_debug_info_open(struct inode *inode, struct file *file)
+static int __maybe_unused skw_debug_info_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, skw_debug_info_show, skw_pde_data(inode));
 }
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0)
+static const struct proc_ops skw_core_fops = {
+	.proc_show = skw_core_show,
+};
+static const struct proc_ops skw_debug_info_fops = {
+	.proc_show = skw_debug_info_show,
+};
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
 static const struct proc_ops skw_core_fops = {
        .proc_open = skw_core_open,
        .proc_read = seq_read,

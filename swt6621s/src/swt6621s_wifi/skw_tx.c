@@ -20,6 +20,7 @@
 #include <linux/ctype.h>
 
 #include "skw_core.h"
+#include "skw_proc.h"
 #include "skw_tx.h"
 #include "skw_msg.h"
 #include "skw_iface.h"
@@ -60,12 +61,12 @@ static int skw_tx_time_show(struct seq_file *seq, void *data)
 	return 0;
 }
 
-static int skw_tx_time_open(struct inode *inode, struct file *file)
+static int __maybe_unused skw_tx_time_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, skw_tx_time_show, inode->i_private);
 }
 
-static ssize_t skw_tx_time_write(struct file *fp, const char __user *buf,
+static ssize_t skw_tx_time_write(struct file *fp, skw_proc_buf_t buf,
 				size_t len, loff_t *offset)
 {
 	int i;
@@ -75,7 +76,7 @@ static ssize_t skw_tx_time_write(struct file *fp, const char __user *buf,
 	for (i = 0; i < 32; i++) {
 		char c;
 
-		if (get_user(c, buf))
+		if (skw_proc_get_char(&c, buf))
 			return -EFAULT;
 
 		if (c == '\n' || c == '\0')
@@ -99,7 +100,12 @@ static ssize_t skw_tx_time_write(struct file *fp, const char __user *buf,
 	return len;
 }
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0)
+static const struct proc_ops skw_tx_time_fops = {
+	.proc_show = skw_tx_time_show,
+	.proc_write_buf = skw_tx_time_write,
+};
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
 static const struct proc_ops skw_tx_time_fops = {
 	.proc_open = skw_tx_time_open,
 	.proc_read = seq_read,
