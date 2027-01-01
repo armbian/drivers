@@ -16,6 +16,11 @@
 
 #include <drv_types.h>
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0))
+/* only /proc write handlers use it in this file */
+#define copy_from_user rtw_proc_copy_from_buf
+#endif
+
 #ifdef CONFIG_RTW_MBO
 
 #ifndef RTW_MBO_DBG
