@@ -21,6 +21,7 @@
 #include <linux/if_arp.h>
 
 #include "skw_compat.h"
+#include "skw_proc.h"
 #include "skw_log.h"
 #include "skw_dentry.h"
 #include "skw_cfg80211.h"
@@ -253,7 +254,7 @@ static int skw_log_show(struct seq_file *seq, void *data)
 	return 0;
 }
 
-static int skw_log_open(struct inode *inode, struct file *file)
+static int __maybe_unused skw_log_open(struct inode *inode, struct file *file)
 {
 	// return single_open(file, &skw_log_show, inode->i_private);
 	return single_open(file, &skw_log_show, skw_pde_data(inode));
@@ -295,7 +296,7 @@ static int skw_log_control(const char *cmd, bool enable)
 	return 0;
 }
 
-static ssize_t skw_log_write(struct file *fp, const char __user *buffer,
+static ssize_t skw_log_write(struct file *fp, skw_proc_buf_t buffer,
 				size_t len, loff_t *offset)
 {
 	int i, idx;
@@ -305,7 +306,7 @@ static ssize_t skw_log_write(struct file *fp, const char __user *buffer,
 	for (idx = 0, i = 0; i < len; i++) {
 		char c;
 
-		if (get_user(c, buffer))
+		if (skw_proc_get_char(&c, buffer))
 			return -EFAULT;
 
 		switch (c) {
@@ -343,7 +344,12 @@ static ssize_t skw_log_write(struct file *fp, const char __user *buffer,
 	return len;
 }
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0)
+static const struct proc_ops skw_log_fops = {
+	.proc_show = skw_log_show,
+	.proc_write_buf = skw_log_write,
+};
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
 static const struct proc_ops skw_log_fops = {
 	.proc_open = skw_log_open,
 	.proc_read = seq_read,

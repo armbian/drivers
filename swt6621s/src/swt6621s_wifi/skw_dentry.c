@@ -93,12 +93,16 @@ static int skw_proc_show(struct seq_file *seq, void *v)
 	return 0;
 }
 
-static int skw_proc_open(struct inode *inode, struct file *file)
+static int __maybe_unused skw_proc_open(struct inode *inode, struct file *file)
 {
 	return single_open(file, skw_proc_show, NULL);
 }
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0)
+static const struct proc_ops skw_proc_fops = {
+	.proc_show = skw_proc_show,
+};
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
 static const struct proc_ops skw_proc_fops = {
 	.proc_open = skw_proc_open,
 	.proc_read = seq_read,
