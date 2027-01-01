@@ -26,13 +26,14 @@ env:
 
 jobs:
   build:
-    name: ${{ matrix.family }} ${{ matrix.branch }}
+    name: ${{ matrix.family }} ${{ matrix.branch }}${{ matrix.compiler && format(' {0}', matrix.compiler) }}
     runs-on: wifi
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         # 'drivers' lists the driver folders that the framework adds for the family.
+        # 'compiler' is the framework's KERNEL_COMPILER. Without it, the framework uses GCC.
         include:
           - board: orangepi4-lts
             family: rockchip64
@@ -41,6 +42,11 @@ jobs:
           - board: orangepi4-lts
             family: rockchip64
             branch: edge
+            drivers: rtl8189es rtl8189fs rtl8192eu rtl8723ds rtl8852bs uwe5622 swt6621s aic8800
+          - board: orangepi4-lts
+            family: rockchip64
+            branch: edge
+            compiler: clang
             drivers: rtl8189es rtl8189fs rtl8192eu rtl8723ds rtl8852bs uwe5622 swt6621s aic8800
           - board: orangepi3b
             family: rk35xx
@@ -66,6 +72,7 @@ jobs:
       BOARD: ${{ matrix.board }}
       FAMILY: ${{ matrix.family }}
       BRANCH: ${{ matrix.branch }}
+      COMPILER: ${{ matrix.compiler }}
       DRIVERS: ${{ matrix.drivers }}
       DRIVERS_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
@@ -109,7 +116,7 @@ jobs:
         id: build
         run: |
           cd "${BUILD_DIR}"
-          ./compile.sh BOARD="${BOARD}" BRANCH="${BRANCH}" kernel KERNEL_GIT=shallow ENABLE_EXTENSIONS=minimal-build-test,ccache ARTIFACT_IGNORE_CACHE=yes
+          ./compile.sh BOARD="${BOARD}" BRANCH="${BRANCH}" kernel KERNEL_GIT=shallow ENABLE_EXTENSIONS=minimal-build-test,ccache ARTIFACT_IGNORE_CACHE=yes ${COMPILER:+KERNEL_COMPILER="${COMPILER}"}
 
       - name: Check the modules
         run: |
