@@ -43,14 +43,22 @@ void bt_wakeup_host(void)
 }
 
 static ssize_t bluesleep_write_proc_btwrite(struct file *file,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0))
+	char *buffer, size_t count, loff_t *pos)
+#else
 	const char __user *buffer, size_t count, loff_t *pos)
+#endif
 {
 	char b;
 
 	if (count < 1)
 		return -EINVAL;
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0))
+	b = buffer[0];
+#else
 	if (copy_from_user(&b, buffer, 1))
 		return -EFAULT;
+#endif
 	pr_info("bluesleep_write_proc_btwrite=%d\n", b);
 	if (b == '1')
 		host_wakeup_bt();
@@ -70,6 +78,12 @@ static int btwrite_proc_show(struct seq_file *m, void *v)
 	return 0;
 }
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0))
+static const struct proc_ops lpm_proc_btwrite_fops = {
+	.proc_show = btwrite_proc_show,
+	.proc_write_buf = bluesleep_write_proc_btwrite,
+};
+#else
 static int bluesleep_open_proc_btwrite(struct inode *inode, struct file *file)
 {
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5,19, 2))
@@ -85,6 +99,7 @@ static const struct proc_ops lpm_proc_btwrite_fops = {
 	.proc_write = bluesleep_write_proc_btwrite,
 	.proc_release = single_release,
 };
+#endif
 
 /*static int __init bluesleep_init(void)*/
 int  bluesleep_init(void)

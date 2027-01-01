@@ -73,6 +73,32 @@ struct mdbg_proc_t {
 
 static struct mdbg_proc_t *mdbg_proc;
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0))
+/*
+ * procfs copies from and to userspace itself, the methods get kernel buffers.
+ * It also owns the wait queue of an entry with a proc_poll method.
+ */
+#define MDBG_PROC_READ_SIZE	MDBG_ASSERT_SIZE	/* the largest one */
+
+static inline unsigned long mdbg_copy_from_user(void *to, const void __user *from, unsigned long n)
+{
+	memcpy(to, (__force const void *)from, n);
+	return 0;
+}
+
+static inline unsigned long mdbg_copy_to_user(void __user *to, const void *from, unsigned long n)
+{
+	memcpy((__force void *)to, from, n);
+	return 0;
+}
+
+#define mdbg_proc_wake(_entry)	proc_poll_notify((_entry)->entry)
+#else
+#define mdbg_copy_from_user	copy_from_user
+#define mdbg_copy_to_user	copy_to_user
+#define mdbg_proc_wake(_entry)	wake_up_interruptible(&(_entry)->rxwait)
+#endif
+
 unsigned char *mdbg_get_at_cmd_buf(void)
 {
 	return (unsigned char *)(mdbg_proc->at_cmd.buf);
@@ -114,7 +140,7 @@ void mdbg_assert_interface(char *str)
 	mdbg_proc->assert.rcv_len = strlen(str);
 	mdbg_proc->fail_count++;
 	complete(&mdbg_proc->assert.completed);
-	wake_up_interruptible(&mdbg_proc->assert.rxwait);
+	mdbg_proc_wake(&mdbg_proc->assert);
 #else
 	WCN_ERR("%s,%s reset & notify...\n", __func__, str);
 	marlin_reset_notify_call(MARLIN_CP2_STS_ASSERTED);
@@ -168,7 +194,7 @@ int mdbg_assert_read(int channel, struct mbuf_t *head,
 #endif
 	mdbg_proc->fail_count++;
 	complete(&mdbg_proc->assert.completed);
-	wake_up_interruptible(&mdbg_proc->assert.rxwait);
+	mdbg_proc_wake(&mdbg_proc->assert);
 	sprdwcn_bus_push_list(channel, head, tail, num);
 
 #else
@@ -344,7 +370,11 @@ static int assert_prepare_buf(int chn, struct mbuf_t **head,
 #endif
 
 static ssize_t mdbg_snap_shoot_seq_write(struct file *file,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0))
+					 char *buffer,
+#else
 					 const char __user *buffer,
+#endif
 					 size_t count, loff_t *ppos)
 {
 	/* nothing to do */
@@ -420,6 +450,12 @@ static const struct seq_operations mdbg_snap_shoot_seq_ops = {
 	.show = mdbg_snap_shoot_seq_show
 };
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0))
+static const struct proc_ops mdbg_snap_shoot_seq_fops = {
+	.proc_seq_ops = &mdbg_snap_shoot_seq_ops,
+	.proc_write_buf = mdbg_snap_shoot_seq_write,
+};
+#else
 static int mdbg_snap_shoot_seq_open(struct inode *inode, struct file *file)
 {
 	return seq_open(file, &mdbg_snap_shoot_seq_ops);
@@ -432,6 +468,7 @@ static const struct proc_ops mdbg_snap_shoot_seq_fops = {
 	.proc_lseek = seq_lseek,
 	.proc_release = seq_release
 };
+#endif
 
 static int mdbg_proc_open(struct inode *inode, struct file *filp)
 {
@@ -475,7 +512,7 @@ static ssize_t mdbg_proc_read(struct file *filp,
 			}
 		}
 
-		if (copy_to_user((void __user *)buf,
+		if (mdbg_copy_to_user((void __user *)buf,
 				mdbg_proc->assert.buf,
 				min(count, (size_t)MDBG_ASSERT_SIZE)))
 			WCN_ERR("Read assert info error\n");
@@ -488,12 +525,12 @@ static ssize_t mdbg_proc_read(struct file *filp,
 		if (unlikely(g_loopcheck_switch != 0)) {
 			if (marlin_get_module_status() == 1) {
 				WCN_INFO("fake loopcheck\n");
-				if (copy_to_user((void __user *)buf,
+				if (mdbg_copy_to_user((void __user *)buf,
 							"loopcheck_ack", 13))
 					WCN_ERR("fake loopcheck reply error\n");
 				len = 13;
 			} else {
-				if (copy_to_user((void __user *)buf,
+				if (mdbg_copy_to_user((void __user *)buf,
 							"poweroff", 8))
 					WCN_ERR("read loopcheck error\n");
 				len = 8;
@@ -515,7 +552,7 @@ static ssize_t mdbg_proc_read(struct file *filp,
 		}
 		if (marlin_get_module_status() == 1) {
 			if (mdbg_proc->first_boot) {
-				if (copy_to_user((void __user *)buf,
+				if (mdbg_copy_to_user((void __user *)buf,
 					"loopcheck_ack", 13))
 					WCN_ERR("loopcheck first error\n");
 				loopcheck_first_boot_clear();
@@ -525,12 +562,12 @@ static ssize_t mdbg_proc_read(struct file *filp,
 			if (mdbg_rx_count_change()) {
 			/* fix the error(ack slow),use rx count to verify CP */
 				WCN_INFO("CP run well with rx_cnt change\n");
-				if (copy_to_user((void __user *)buf,
+				if (mdbg_copy_to_user((void __user *)buf,
 							"loopcheck_ack", 13))
 					WCN_ERR("loopcheck rx count error\n");
 				len = 13;
 			} else {
-				if (copy_to_user((void __user *)buf,
+				if (mdbg_copy_to_user((void __user *)buf,
 					mdbg_proc->loopcheck.buf, min(count,
 						(size_t)MDBG_LOOPCHECK_SIZE)))
 					WCN_ERR("loopcheck cp ack error\n");
@@ -551,7 +588,7 @@ static ssize_t mdbg_proc_read(struct file *filp,
 			}
 		} else {
 loopcheck_out:
-			if (copy_to_user((void __user *)buf, "poweroff", 8))
+			if (mdbg_copy_to_user((void __user *)buf, "poweroff", 8))
 				WCN_ERR("Read loopcheck poweroff error\n");
 			len = 8;
 			WCN_INFO("mdbg loopcheck poweroff\n");
@@ -571,7 +608,7 @@ loopcheck_out:
 			}
 		}
 
-		if (copy_to_user((void __user *)buf,
+		if (mdbg_copy_to_user((void __user *)buf,
 					mdbg_proc->at_cmd.buf,
 					min(count, (size_t)MDBG_AT_CMD_SIZE)))
 			WCN_ERR("Read at cmd ack info error\n");
@@ -620,7 +657,7 @@ static ssize_t mdbg_proc_write(struct file *filp,
 
 	if (count < 1)
 		return -EINVAL;
-	if (copy_from_user(&x, buf, 1))
+	if (mdbg_copy_from_user(&x, buf, 1))
 		return -EFAULT;
 #ifdef MDBG_PROC_CMD_DEBUG
 /* for test boot */
@@ -735,7 +772,7 @@ static ssize_t mdbg_proc_write(struct file *filp,
 	}
 	memset(mdbg_proc->write_buf, 0, MDBG_WRITE_SIZE);
 
-	if (copy_from_user(mdbg_proc->write_buf, buf, count))
+	if (mdbg_copy_from_user(mdbg_proc->write_buf, buf, count))
 		return -EFAULT;
 
 	WCN_INFO("mdbg_proc->write_buf:%s\n", mdbg_proc->write_buf);
@@ -990,7 +1027,11 @@ static ssize_t mdbg_proc_write(struct file *filp,
 	return count;
 }
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0))
+static __poll_t mdbg_proc_poll(struct file *filp)
+#else
 static unsigned int mdbg_proc_poll(struct file *filp, poll_table *wait)
+#endif
 {
 	struct mdbg_proc_entry *entry =
 		(struct mdbg_proc_entry *)filp->private_data;
@@ -998,13 +1039,17 @@ static unsigned int mdbg_proc_poll(struct file *filp, poll_table *wait)
 	unsigned int mask = 0;
 
 	if (strcmp(type, "assert") == 0) {
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(7, 5, 0))
 		poll_wait(filp, &mdbg_proc->assert.rxwait, wait);
+#endif
 		if (mdbg_proc->assert.rcv_len > 0)
 			mask |= POLLIN | POLLRDNORM;
 	}
 
 	if (strcmp(type, "loopcheck") == 0) {
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(7, 5, 0))
 		poll_wait(filp, &mdbg_proc->loopcheck.rxwait, wait);
+#endif
 		MDBG_LOG("loopcheck:power_state_changed:%d\n",
 					wcn_get_module_status_changed());
 		if (wcn_get_module_status_changed()) {
@@ -1016,6 +1061,44 @@ static unsigned int mdbg_proc_poll(struct file *filp, poll_table *wait)
 	return mask;
 }
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 5, 0))
+static ssize_t mdbg_proc_read_buf(struct file *filp, char *buf, size_t count,
+				  loff_t *ppos)
+{
+	char *msg;
+	ssize_t len;
+
+	/* mdbg_proc_read() doesn't limit all of its copies to count */
+	msg = kzalloc(MDBG_PROC_READ_SIZE, GFP_KERNEL);
+	if (!msg)
+		return -ENOMEM;
+
+	len = mdbg_proc_read(filp, (__force char __user *)msg,
+			     MDBG_PROC_READ_SIZE, ppos);
+	if (len > 0) {
+		len = min3((size_t)len, count, (size_t)MDBG_PROC_READ_SIZE);
+		memcpy(buf, msg, len);
+	}
+	kfree(msg);
+
+	return len;
+}
+
+static ssize_t mdbg_proc_write_buf(struct file *filp, char *buf, size_t count,
+				   loff_t *ppos)
+{
+	return mdbg_proc_write(filp, (__force const char __user *)buf, count,
+			       ppos);
+}
+
+static const struct proc_ops mdbg_proc_fops = {
+	.proc_open		= mdbg_proc_open,
+	.proc_release	= mdbg_proc_release,
+	.proc_read_buf	= mdbg_proc_read_buf,
+	.proc_write_buf	= mdbg_proc_write_buf,
+	.proc_poll		= mdbg_proc_poll,
+};
+#else
 static const struct proc_ops mdbg_proc_fops = {
 	.proc_open		= mdbg_proc_open,
 	.proc_release	= mdbg_proc_release,
@@ -1023,6 +1106,7 @@ static const struct proc_ops mdbg_proc_fops = {
 	.proc_write		= mdbg_proc_write,
 	.proc_poll		= mdbg_proc_poll,
 };
+#endif
 
 int mdbg_memory_alloc(void)
 {
@@ -1251,7 +1335,7 @@ int get_loopcheck_status(void)
 
 void wakeup_loopcheck_int(void)
 {
-	wake_up_interruptible(&mdbg_proc->loopcheck.rxwait);
+	mdbg_proc_wake(&mdbg_proc->loopcheck);
 }
 
 void loopcheck_first_boot_clear(void)
