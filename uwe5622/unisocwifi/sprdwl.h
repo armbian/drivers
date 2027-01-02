@@ -139,6 +139,7 @@ struct sprdwl_vif {
 	struct cfg80211_chan_def dfs_chandef;
 #endif
 	u8 wps_flag;
+	bool ap_isolate;	/* do not pass frames from one station to another */
 #ifdef SYNC_DISCONNECT
 	atomic_t sync_disconnect_event;
 	u16 disconnect_event_code;
