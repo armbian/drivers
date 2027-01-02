@@ -196,6 +196,7 @@ static int sprdwl_start_xmit(struct sk_buff *skb, struct net_device *ndev)
 {
 	struct sprdwl_vif *vif = netdev_priv(ndev);
 	int ret = 0;
+	unsigned int len;
 	struct sprdwl_msg_buf *msg = NULL;
 	u8 *data_temp;
 	struct sprdwl_eap_hdr *eap_temp;
@@ -289,6 +290,8 @@ static int sprdwl_start_xmit(struct sk_buff *skb, struct net_device *ndev)
 		return NETDEV_TX_OK;
 	}
 #endif
+	/* sending hands the skb over, it may be freed at any time after that */
+	len = skb->len;
 	ret = sprdwl_send_data(vif, msg, skb, 0);
 	if (ret) {
 		wl_ndev_log(L_ERR, ndev, "%s drop msg due to TX Err\n", __func__);
@@ -300,15 +303,13 @@ static int sprdwl_start_xmit(struct sk_buff *skb, struct net_device *ndev)
 		return NETDEV_TX_OK;
 	}
 
-	vif->ndev->stats.tx_bytes += skb->len;
+	vif->ndev->stats.tx_bytes += len;
 	vif->ndev->stats.tx_packets++;
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 7, 0)
 	ndev->trans_start = jiffies;
 #else
 	netif_trans_update(vif->ndev);
 #endif
-	wl_hex_dump(L_DBG, "TX packet: ", DUMP_PREFIX_OFFSET,
-			     16, 1, skb->data, skb->len, 0);
 
 out:
 	return NETDEV_TX_OK;
