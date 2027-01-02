@@ -66,15 +66,16 @@ int sprdwl_send_data(struct sprdwl_vif *vif, struct sprdwl_msg_buf *msg,
 	if (sprdwl_filter_send_tcp_ack(vif->priv, msg, buf, plen))
 		return 0;
 
-	ret = sprdwl_intf_tx(vif->priv, msg);
-	if (ret)
-		wl_err("%s TX data Err: %d\n", __func__, ret);
-
+	/* before sending: the skb may be freed at any time after that */
 	if (intf->tdls_flow_count_enable == 1 &&
 		vif->sm_state == SPRDWL_CONNECTED)
 		count_tdls_flow(vif,
 				skb->data + offset + intf->hif_offset,
 				skb->len - offset - intf->hif_offset);
+
+	ret = sprdwl_intf_tx(vif->priv, msg);
+	if (ret)
+		wl_err("%s TX data Err: %d\n", __func__, ret);
 
 	return ret;
 }
