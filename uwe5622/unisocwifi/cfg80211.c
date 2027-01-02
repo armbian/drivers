@@ -1790,10 +1790,9 @@ void sprdwl_scan_timeout(unsigned long data)
 		.aborted = true,
 	};
 #endif
-	wl_ndev_log(L_DBG, priv->scan_vif->ndev, "%s\n", __func__);
-
 	spin_lock_bh(&priv->scan_lock);
 	if (priv->scan_request) {
+		wl_ndev_log(L_DBG, priv->scan_vif->ndev, "%s\n", __func__);
 #ifdef ACS_SUPPORT
 		clean_survey_info_list(priv->scan_vif);
 #endif /* ACS_SUPPORT */
@@ -1902,7 +1901,7 @@ static int sprdwl_cfg80211_scan(struct wiphy *wiphy,
 			break;
 
 		default:
-			if (n_5g_chn > ARRAY_SIZE(chns_5g))
+			if (n_5g_chn >= ARRAY_SIZE(chns_5g))
 				break;
 			chns_5g[n_5g_chn] = request->channels[i]->hw_value;
 			n_5g_chn++;
