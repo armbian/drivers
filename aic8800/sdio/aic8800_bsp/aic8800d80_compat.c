@@ -197,7 +197,7 @@ int aicwifi_patch_config_8800d80(struct aic_sdio_dev *sdiodev)
 		return ret;
 	}
 	rd_version_val = rd_patch_addr_cfm.memdata;
-	printk("rd_version_val=%08X\n", rd_version_val);
+	pr_debug("rd_version_val=%08X\n", rd_version_val);
 	sdiodev->fw_version_uint = rd_version_val;
 	if (rd_version_val > 0x06090100) {
 		patch_buff_addr = rd_patch_addr + 12;

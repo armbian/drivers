@@ -1129,7 +1129,7 @@ int rwnx_plat_bin_fw_upload_android(struct aic_sdio_dev *sdiodev, u32 fw_addr,
 	u32 *dst = NULL;
 	int err = 0;
 
-	printk("%s\n",__func__);
+	pr_debug("%s\n",__func__);
 
 	/* load aic firmware */
 	size = rwnx_load_firmware(&dst, filename, dev);
@@ -1571,15 +1571,15 @@ int aicbt_patch_table_load(struct aic_sdio_dev *sdiodev, struct aicbt_patch_tabl
     		*(data + 15) = (aicbsp_info.cpmode == AICBSP_CPMODE_WORK?aicbt_info[sdiodev->chipid].lpm_enable:0);
     		*(data + 17) = aicbt_info[sdiodev->chipid].txpwr_lvl;
 
-            printk("%s bt btmode[%d]:%d \r\n", __func__, sdiodev->chipid, aicbt_info[sdiodev->chipid].btmode);
-    		printk("%s bt uart_baud[%d]:%d \r\n", __func__, sdiodev->chipid, aicbt_info[sdiodev->chipid].uart_baud);
-    		printk("%s bt uart_flowctrl[%d]:%d \r\n", __func__, sdiodev->chipid, aicbt_info[sdiodev->chipid].uart_flowctrl);
-    		printk("%s bt lpm_enable[%d]:%d \r\n", __func__, sdiodev->chipid, aicbt_info[sdiodev->chipid].lpm_enable);
-    		printk("%s bt tx_pwr[%d]:%d \r\n", __func__, sdiodev->chipid, aicbt_info[sdiodev->chipid].txpwr_lvl);
+            pr_debug("%s bt btmode[%d]:%d \r\n", __func__, sdiodev->chipid, aicbt_info[sdiodev->chipid].btmode);
+            pr_debug("%s bt uart_baud[%d]:%d \r\n", __func__, sdiodev->chipid, aicbt_info[sdiodev->chipid].uart_baud);
+            pr_debug("%s bt uart_flowctrl[%d]:%d \r\n", __func__, sdiodev->chipid, aicbt_info[sdiodev->chipid].uart_flowctrl);
+            pr_debug("%s bt lpm_enable[%d]:%d \r\n", __func__, sdiodev->chipid, aicbt_info[sdiodev->chipid].lpm_enable);
+            pr_debug("%s bt tx_pwr[%d]:%d \r\n", __func__, sdiodev->chipid, aicbt_info[sdiodev->chipid].txpwr_lvl);
     	}
 
     	if (AICBT_PT_VER == p->type) {
-    		printk("aicbsp: bt patch version: %s\n", (char *)p->data);
+            pr_debug("aicbsp: bt patch version: %s\n", (char *)p->data);
     		continue;
     	}
 
@@ -2208,7 +2208,7 @@ struct sk_buff *aicbsp_resv_mem_alloc_skb(unsigned int length, uint32_t id)
             }
     }
 
-    printk("aicbsp: %s, alloc %s succuss, id: %d, size: %d\n", __func__,
+    pr_debug("aicbsp: %s, alloc %s succuss, id: %d, size: %d\n", __func__,
                     resv_skb[id].name, resv_skb[id].id, resv_skb[id].size);
 
     resv_skb[id].used = 1;
@@ -2222,7 +2222,7 @@ EXPORT_SYMBOL_GPL(aicbsp_resv_mem_alloc_skb);
 void aicbsp_resv_mem_kfree_skb(struct sk_buff *skb, uint32_t id)
 {
 	resv_skb[id].used = 0;
-	printk("aicbsp: %s, free %s succuss, id: %d, size: %d\n", __func__,
+	pr_debug("aicbsp: %s, free %s succuss, id: %d, size: %d\n", __func__,
                     resv_skb[id].name, resv_skb[id].id, resv_skb[id].size);
 }
 EXPORT_SYMBOL_GPL(aicbsp_resv_mem_kfree_skb);

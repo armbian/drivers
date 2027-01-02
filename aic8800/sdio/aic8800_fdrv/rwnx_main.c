@@ -1836,7 +1836,7 @@ static struct wireless_dev *rwnx_virtual_interface_add(struct rwnx_hw *rwnx_hw,
 	int vif_idx = -1;
 	int i;
 
-	printk("rwnx_virtual_interface_add: %d, %s\n", type, name);
+	pr_debug("rwnx_virtual_interface_add: %d, %s\n", type, name);
 
 	if (type == NL80211_IFTYPE_AP_VLAN) {
 		min_idx = NX_VIRT_DEV_MAX;
@@ -1867,7 +1867,7 @@ static struct wireless_dev *rwnx_virtual_interface_add(struct rwnx_hw *rwnx_hw,
 	wdev->wiphy = rwnx_hw->wiphy;
 	wdev->iftype = type;
 
-	printk("rwnx_virtual_interface_add, ifname=%s, wdev=%p, vif_idx=%d\n", name, wdev, vif_idx);
+	pr_debug("rwnx_virtual_interface_add, ifname=%s, wdev=%p, vif_idx=%d\n", name, wdev, vif_idx);
 
 	#ifndef CONFIG_USE_P2P0
 	vif->is_p2p_vif = 1;
@@ -1903,7 +1903,7 @@ static struct wireless_dev *rwnx_virtual_interface_add(struct rwnx_hw *rwnx_hw,
 	memcpy(vif->wdev.address, rwnx_hw->wiphy->perm_addr, ETH_ALEN);
 	vif->wdev.address[0] |= 0x02;
 	vif->wdev.address[0] ^= (vif_idx << 2);
-	printk("p2p dev addr=%x %x %x %x %x %x\n", vif->wdev.address[0], vif->wdev.address[1], \
+	pr_debug("p2p dev addr=%x %x %x %x %x %x\n", vif->wdev.address[0], vif->wdev.address[1], \
 		vif->wdev.address[2], vif->wdev.address[3], vif->wdev.address[4], vif->wdev.address[5]);
 
 	return wdev;
@@ -2182,7 +2182,7 @@ static int rwnx_cfgp2p_start_p2p_device(struct wiphy *wiphy, struct wireless_dev
 	int ret = 0;
 
 	//do nothing
-	printk("P2P interface started\n");
+	pr_debug("P2P interface started\n");
 
 	return ret;
 }
@@ -2233,7 +2233,7 @@ static void rwnx_cfgp2p_stop_p2p_device(struct wiphy *wiphy, struct wireless_dev
 
 	}
 
-	printk("Exit. P2P interface stopped\n");
+	pr_debug("Exit. P2P interface stopped\n");
 
 	return;
 }
@@ -5685,7 +5685,7 @@ static void rwnx_reg_notifier(struct wiphy *wiphy,
 	ktime_t now;
 	enum nl80211_reg_initiator initiator = request->initiator;
 
-	printk("%s Enter\r\n", __func__);
+	pr_debug("%s Enter\r\n", __func__);
 
 	delta_min = 100;
 	now = ktime_get();
