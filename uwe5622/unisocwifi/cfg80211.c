@@ -991,6 +991,21 @@ int sprdwl_change_beacon(struct sprdwl_vif *vif,
 	return ret;
 }
 
+/*
+ * The driver itself passes frames from one station to another. Without this
+ * function hostapd's ap_isolate=1 has no effect, and hostapd does not say so.
+ */
+static int sprdwl_cfg80211_change_bss(struct wiphy *wiphy,
+				      struct net_device *ndev,
+				      struct bss_parameters *params)
+{
+	struct sprdwl_vif *vif = netdev_priv(ndev);
+
+	if (params->ap_isolate >= 0)
+		vif->ap_isolate = params->ap_isolate;
+	return 0;
+}
+
 static int sprdwl_cfg80211_start_ap(struct wiphy *wiphy,
 				    struct net_device *ndev,
 				    struct cfg80211_ap_settings *settings)
@@ -1007,6 +1022,9 @@ static int sprdwl_cfg80211_start_ap(struct wiphy *wiphy,
 	int head_len, tail_len;
 
 	wl_ndev_log(L_DBG, ndev, "%s\n", __func__);
+
+	/* hostapd sets it with change_bss after the start */
+	vif->ap_isolate = false;
 
 #ifdef ACS_SUPPORT
 	if ((vif->mode == SPRDWL_MODE_AP) &&
@@ -3854,6 +3872,7 @@ static struct cfg80211_ops sprdwl_cfg80211_ops = {
 	.start_ap = sprdwl_cfg80211_start_ap,
 	.change_beacon = sprdwl_cfg80211_change_beacon,
 	.stop_ap = sprdwl_cfg80211_stop_ap,
+	.change_bss = sprdwl_cfg80211_change_bss,
 	.add_station = sprdwl_cfg80211_add_station,
 	.del_station = sprdwl_cfg80211_del_station,
 	.change_station = sprdwl_cfg80211_change_station,

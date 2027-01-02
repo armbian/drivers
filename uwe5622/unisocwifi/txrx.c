@@ -197,12 +197,14 @@ void sprdwl_rx_skb_process(struct sprdwl_priv *priv, struct sk_buff *skb)
 	/* FIXME: We would remove mode in furture, how to modify? */
 	if (((vif->mode == SPRDWL_MODE_AP) ||
 	     (vif->mode == SPRDWL_MODE_P2P_GO)) && msdu_desc->uc_w2w_flag) {
+		if (vif->ap_isolate)
+			goto err;
 		skb->dev = ndev;
 		dev_queue_xmit(skb);
 	} else {
 		if (((vif->mode == SPRDWL_MODE_AP) ||
 		     (vif->mode == SPRDWL_MODE_P2P_GO)) &&
-		    msdu_desc->bc_mc_w2w_flag) {
+		    msdu_desc->bc_mc_w2w_flag && !vif->ap_isolate) {
 			struct ethhdr *eth = (struct ethhdr *)skb->data;
 
 			if (eth->h_proto != ETH_P_IP &&
@@ -225,6 +227,7 @@ void sprdwl_rx_skb_process(struct sprdwl_priv *priv, struct sk_buff *skb)
 	return;
 
 err:
+	sprdwl_put_vif(vif);
 	dev_kfree_skb(skb);
 #if defined(MORE_DEBUG)
 	intf->stats.rx_errors++;
