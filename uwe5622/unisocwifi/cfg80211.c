@@ -174,6 +174,10 @@ static struct ieee80211_rate sprdwl_rates[] = {
 		IEEE80211_VHT_CAP_VHT_TXOP_PS)
 #endif
 
+#ifdef RND_MAC_SUPPORT
+static int old_mac_flag;	/* last scan address setting sent to the firmware */
+#endif
+
 static struct ieee80211_channel sprdwl_2ghz_channels[] = {
 	CHAN2G(1, 2412, 0),
 	CHAN2G(2, 2417, 0),
@@ -1827,7 +1831,6 @@ static int sprdwl_cfg80211_scan(struct wiphy *wiphy,
 	u32 flags = request->flags;
 	static int random_mac_set;
 	int random_mac_flag;
-	static int old_mac_flag;
 #endif
 	struct sprdwl_intf *intf;
 	intf = (struct sprdwl_intf *)(priv->hw_priv);
@@ -4271,6 +4274,24 @@ static void sprdwl_vht_cap_update(struct ieee80211_sta_vht_cap *vht_cap,
 			sizeof(struct ieee80211_vht_mcs_info));
 }
 
+/*
+ * The channel tables are static. cfg80211 writes the limits of the current
+ * country into them and takes what it finds there at registration as the
+ * hardware's own limits, so clear them before registering again.
+ */
+static void sprdwl_reset_channels(struct ieee80211_supported_band *sband)
+{
+	int i;
+
+	for (i = 0; i < sband->n_channels; i++) {
+		sband->channels[i].flags = 0;
+		sband->channels[i].max_antenna_gain = 0;
+		sband->channels[i].max_power = 30;
+		sband->channels[i].beacon_found = false;
+		sband->channels[i].dfs_state = NL80211_DFS_USABLE;
+	}
+}
+
 void sprdwl_setup_wiphy(struct wiphy *wiphy, struct sprdwl_priv *priv)
 {
 	struct wiphy_sec2_t *sec2 = NULL;
@@ -4280,6 +4301,12 @@ void sprdwl_setup_wiphy(struct wiphy *wiphy, struct sprdwl_priv *priv)
 	(!defined(CONFIG_CFG80211_INTERNAL_REGDB) || defined(CUSTOM_REGDOMAIN))
 	const struct ieee80211_regdomain *pRegdom;
 	char alpha2[2];
+#endif
+
+	sprdwl_reset_channels(&sprdwl_band_2ghz);
+	sprdwl_reset_channels(&sprdwl_band_5ghz);
+#ifdef RND_MAC_SUPPORT
+	old_mac_flag = 0;	/* the restarted firmware uses the real address */
 #endif
 
 	wiphy->mgmt_stypes = sprdwl_mgmt_stypes;
