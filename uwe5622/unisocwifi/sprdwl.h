@@ -110,6 +110,7 @@ struct sprdwl_vif {
 	u8 bssid[ETH_ALEN];
 	unsigned char beacon_loss;
 	bool local_mac_flag;
+	bool ap_active;		/* the firmware is running a hotspot on this interface */
 
 	/* encryption stuff */
 	u8 prwise_crypto;

@@ -513,6 +513,7 @@ int sprdwl_uninit_fw(struct sprdwl_vif *vif)
 	}
 
 	priv->fw_stat[vif->mode] = SPRDWL_INTF_CLOSE;
+	vif->ap_active = false;
 
 	handle_tx_status_after_close(vif);
 
@@ -1139,8 +1140,10 @@ static int sprdwl_cfg80211_start_ap(struct wiphy *wiphy,
 #endif
 	if (ret)
 		wl_ndev_log(L_ERR, ndev, "%s failed to start AP!\n", __func__);
-	else
+	else {
 		netif_carrier_on(vif->ndev);
+		vif->ap_active = true;
+	}
 
 err_start:
 	kfree(head);
@@ -1839,6 +1842,13 @@ static int sprdwl_cfg80211_scan(struct wiphy *wiphy,
 	if (intf->cp_asserted || priv->sync.scan_not_allowed)
 		return -EIO;
 #endif
+
+	/*
+	 * The firmware asserts (rf_marlin.c line 1016) when it is told to scan
+	 * while its hotspot is on. mac80211 refuses this with the same error.
+	 */
+	if (vif->ap_active)
+		return -EOPNOTSUPP;
 
 	wl_ndev_log(L_DBG, vif->ndev, "%s n_channels %u\n", __func__,
 		    request->n_channels);
