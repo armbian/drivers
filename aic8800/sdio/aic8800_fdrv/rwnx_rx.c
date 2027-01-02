@@ -2446,6 +2446,11 @@ check_len_update:
 		is_amsdu = 0;
 
 		if ((skb->data[0] & 0x0f) == 0x08) {
+			/* Null / QoS-Null data frames carry no MSDU payload. */
+			if (skb->data[0] & 0x40) {
+				dev_kfree_skb(skb);
+				goto end;
+			}
 			if ((skb->data[0] & 0x80) == 0x80) {//qos data
 				hdr_len += 2;
 				/* QoS control is at byte 24 (30 for 4-address frames) */
