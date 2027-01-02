@@ -28,7 +28,7 @@ static struct platform_driver aicbt_driver = {
 static int __init aic_bluetooth_mod_init(void)
 {
 	int ret;
-	printk("%s\n", __func__);
+	pr_debug("%s\n", __func__);
 	ret = platform_driver_register(&aicbt_driver);
 	if (ret) {
 		pr_err("register platform driver failed: %d\n", ret);
@@ -71,7 +71,7 @@ err0:
 
 static void __exit aic_bluetooth_mod_exit(void)
 {
-	printk("%s\n", __func__);
+	pr_debug("%s\n", __func__);
 #if defined(ANDROID_PLATFORM) && !defined(CONFIG_PLATFORM_ROCKCHIP) && !defined(CONFIG_PLATFORM_ROCKCHIP2)
 	bluesleep_exit(aicbt_pdev);
 #endif
